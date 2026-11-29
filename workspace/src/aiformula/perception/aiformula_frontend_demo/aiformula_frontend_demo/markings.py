@@ -25,7 +25,12 @@ def classify_paint(visible, present, spacing):
         gap = visible[a:b] & ~present[a:b]
         if (b-a)*spacing >= .75 and len(gap) and np.all(gap):
             return "dashed", present
-    # One visible painted run can be one segment of a long dash.
+    # A long, uninterrupted observation supports a continuously painted line.
+    # Short or partly visible runs stay unresolved and follow the same policy.
+    if len(runs) == 1:
+        a, b = runs[0]
+        if (b-a)*spacing >= 4.0 and (b-a) >= .85*np.count_nonzero(visible):
+            return "solid", present
     return "unknown", present
 
 
@@ -93,10 +98,15 @@ class Marking:
     side: int
 
     def detail(self, x):
-        return dict(kind=self.kind, side="left" if self.side > 0 else "right",
+        info = dict(kind=self.kind, side="left" if self.side > 0 else "right",
                     first_x_m=round(float(x[self.rows[0]]), 3),
                     last_x_m=round(float(x[self.rows[-1]]), 3),
                     painted_samples=int(self.present.sum()))
+        if self.kind in ("dashed", "solid"):
+            # The geometric guide includes gaps between observed dashes.
+            # The label mask still contains only the painted pixels.
+            info["curve_m"] = np.column_stack((x[self.rows], self.lateral)).round(4).tolist()
+        return info
 
 
 def marking_tracks(paint, drive, obstacle, valid, pixels, stations, lateral):
@@ -227,8 +237,8 @@ def marking_masks(tracks, stations, camera):
     return masks
 
 
-def visible_dashed_pixels(frame, trace, camera):
-    """Expand a confirmed dash across its visible width and remove bare pavement."""
+def visible_paint_pixels(frame, trace, camera):
+    """Expand a confirmed trace across visible paint and remove bare pavement."""
     rows = np.flatnonzero(trace.any(axis=1))
     result = np.zeros_like(trace)
     if not len(rows):
@@ -258,7 +268,7 @@ def visible_dashed_pixels(frame, trace, camera):
     return (linked[labels] & (stats[labels, cv2.CC_STAT_AREA] >= 5)).astype(np.uint8)
 
 
-def double_white_mask(paint, drive, obstacles, valid, pixels, stations, lateral, camera):
+def double_white_mask(paint, drive, obstacles, valid, pixels, stations, lateral, camera, dashed_tracks=()):
     """Find two near-parallel white strokes using a dark gap visible in the image."""
     mask = np.zeros((camera.height, camera.width), np.uint8)
     if not paint.any():
@@ -285,6 +295,17 @@ def double_white_mask(paint, drive, obstacles, valid, pixels, stations, lateral,
         paired = np.stack((a[ia, 1], b[ib, 1]))
         if np.median(paired[0]-paired[1]) > 0:
             paired = paired[::-1]
+        overlaps_dashed = False
+        for track in dashed_tracks:
+            _, overlap, track_indices = np.intersect1d(
+                rows, track.rows[track.present], assume_unique=True, return_indices=True)
+            dashed_lateral = track.lateral[track.present][track_indices]
+            matches = np.count_nonzero(np.abs(paired[:, overlap]-dashed_lateral) <= .12, axis=1)
+            if np.any(matches >= max(3, .45*len(rows))):
+                overlaps_dashed = True
+                break
+        if overlaps_dashed:
+            continue
         distance = paired[1]-paired[0]
         if (np.any(distance < .16) or np.any(distance > .55) or
                 np.percentile(distance, 90)-np.percentile(distance, 10) > .14):

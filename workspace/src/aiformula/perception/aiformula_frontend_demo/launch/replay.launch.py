@@ -15,7 +15,7 @@ def generate_launch_description():
         "analysis_width": "800", "scan_near_m": "2.0", "scan_far_m": "16.0",
         "lane_width_m": "3.35", "lookahead_m": "11.5", "clearance_m": "0.1",
         "orange_cone_candidates": "false", "camera_info_is_static": "false",
-        "length_weight": "1.0", "curvature_weight": "0.25", "solid_weight": "0.70",
+        "length_weight": "1.0", "curvature_weight": "0.25", "line_clearance_m": "0.25",
     }
     declarations = [DeclareLaunchArgument("model", description="Path to the YOLOP ONNX weights")]
     declarations.extend(DeclareLaunchArgument(k, default_value=v) for k, v in defaults.items())
@@ -27,7 +27,7 @@ def generate_launch_description():
                       ("lane_width_m", float), ("orange_cone_candidates", bool), ("camera_info_is_static", bool))})
     plan = dict(common, **{k: ParameterValue(LaunchConfiguration(k), value_type=float)
                           for k in ("vehicle_width_m", "planning_origin_x_m", "lookahead_m", "clearance_m",
-                                    "length_weight", "curvature_weight", "solid_weight")})
+                                    "length_weight", "curvature_weight", "line_clearance_m")})
     nodes = [Node(package="aiformula_frontend_demo", executable=name,
                   parameters=[options], output="screen")
              for name, options in (("semantic", semantic), ("opti_oa", plan))]

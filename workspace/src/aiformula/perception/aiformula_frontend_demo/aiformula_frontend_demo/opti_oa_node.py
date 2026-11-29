@@ -24,7 +24,7 @@ class OptiOaNode(Node):
             self.declare_parameter("planning_origin_x_m", 3.).value,
             length_weight=self.declare_parameter("length_weight", 1.).value,
             curvature_weight=self.declare_parameter("curvature_weight", .25).value,
-            solid_weight=self.declare_parameter("solid_weight", .70).value,
+            line_clearance_m=self.declare_parameter("line_clearance_m", .25).value,
         )
         self.last_stamp = None
         self.route = self.create_publisher(Path, "/front_demo/opti_oa/path", 5)

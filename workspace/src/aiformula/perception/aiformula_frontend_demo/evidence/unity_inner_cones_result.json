@@ -1,0 +1,31 @@
+{
+  "run": "20261130_011003846_inner_cones",
+  "simulation": {
+    "complete": true,
+    "reason": "Full lap",
+    "scenario": "inner_cones",
+    "progress_m": 279.363,
+    "reference_length_m": 279.351,
+    "max_error_m": 5.08384657,
+    "sim_seconds": 157.33136,
+    "boundary_check": "wheel_surface",
+    "final_wheels_on_pavement": true,
+    "processed_frames": 825,
+    "supported_frames": 814,
+    "longest_missing_run": 2,
+    "cone_contact": false,
+    "cone_count": 2,
+    "cones_cleared": 2
+  },
+  "obstacle_offsets_m": [
+    9,
+    17
+  ],
+  "line_clearance_target_m": 0.25,
+  "video": {
+    "file": "unity_inner_cones_2x.mp4",
+    "playback_speed": 2,
+    "duration_s": 80.1,
+    "sha256": "98fce86cd1bf879c737679978ed3901d18fb2927883f43e7ca689b64bd12bfdc"
+  }
+}
