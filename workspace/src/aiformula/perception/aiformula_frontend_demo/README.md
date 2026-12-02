@@ -1,0 +1,46 @@
+# 单帧相机语义与 Opti OA 实验
+
+三个独立的 ROS 2 可执行入口都位于 perception 下的 aiformula_frontend_demo 包。
+
+| 入口 | 输入 | 输出 |
+| --- | --- | --- |
+| semantic | 前视图像、CameraInfo、车身到相机的 TF | 当帧车身坐标下的路面、标线、障碍与通行掩码 |
+| geometric_hash | 语义观测、里程计 | 局部几何哈希与点到曲线配准的诊断结果 |
+| opti_oa | 当帧语义观测 | 通过整带检查的局部路径、通行带和状态 |
+
+默认 replay.launch.py 运行 semantic 与 opti_oa。规划逐帧检查可行带。直道证据可靠时缩短预瞄并复用通过当帧校验的路径。geometric_hash 可独立启动，用于诊断局部配准。独立节点的结果发布在 /front_demo 下。
+
+斑马线和横向标记发布通行标记。已经确认的斑马线保留可见漆面，近端条纹被画幅裁短时使用整组形状维持识别。双白实线、绿地、路外和障碍物参加整带的逐像素禁行检查。
+
+识别到可靠的纵向虚线时，优先在自车所在一侧规划。主路受已识别障碍阻塞且同侧通行带不足时，再评估跨线通行带。规划按带宽、道路净空、路径长度、曲率和近端转向评分。纵向虚线与单实线的留距作为软代价，默认目标为通行带边缘距漆边 0.25 m，可通过 launch 参数 `line_clearance_m` 调整。
+
+## 回放
+
+准备 ROS 2、NumPy、OpenCV 和相机标定。语义从 RGB、标定、地面颜色和几何规则得到，障碍专项检测覆盖本试验的锥桶。依赖的 optimization_oa 包来自 PR #52。以下命令从仓库根目录运行。
+
+```
+colcon build --base-paths workspace/src --symlink-install --packages-up-to aiformula_frontend_demo
+source install/setup.bash
+ros2 launch aiformula_frontend_demo replay.launch.py
+```
+
+根据录包调整 image_topic、image_kind、info_topic、body_frame 和车宽等参数。输入 Bag 需要相机图像、标定和相机 TF。独立查看几何配准时可运行以下命令，里程计话题和车身坐标系按实际录包设置。
+
+```
+ros2 run aiformula_frontend_demo geometric_hash --ros-args -p odom_topic:=/odom -p body_frame:=base_link
+```
+
+## 当前进度
+
+分岔处先确认当前车道的延续方向，再使用这条车道的白线曲率作为参考。只有标线证据和当前整车宽度带都支持通行时，才降低侧向分支的转向参考权重。白漆净距仍参与评分。可靠直道采用短预瞄，通过当前帧校验的路径可继续复用。
+
+本版在纯摄像头规则语义下完成 Unity 内道整圈。直道速度指令上限为 2.0 m/s。279.37 m 用时 120.98 s，静态和移动锥桶均通过且无接触。662 个处理帧中 649 帧有有效控制。移动锥附近最长连续缺失 13 帧，随后恢复。里程 267.5–271.2 m 的分岔中，前方 3.5 m 的最大左偏从 0.764 m 降至 0.295 m。
+
+- [本版 Unity 整圈两倍速视频](evidence/unity_camera_rules_branch_2x.mp4)
+- [本版 Unity 试验结果](evidence/unity_camera_rules_branch_result.json)
+- [早期静态锥桶试验](evidence/unity_inner_cones_result.json)
+
+## 后续优化
+
+- 继续验证复杂分岔、移动障碍和更高速度下的路径连续性。
+- 补充红灯触发、借道通行和回归主路的逻辑，并进行闭环复测。
