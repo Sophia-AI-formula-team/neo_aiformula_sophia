@@ -25,6 +25,11 @@ class OptiOaNode(Node):
             length_weight=self.declare_parameter("length_weight", 1.).value,
             curvature_weight=self.declare_parameter("curvature_weight", .25).value,
             line_clearance_m=self.declare_parameter("line_clearance_m", .25).value,
+            curvature_rate_weight=self.declare_parameter("curvature_rate_weight", .15).value,
+            detour_side_weight=self.declare_parameter("detour_side_weight", 5.).value,
+            line_trend_weight=self.declare_parameter("line_trend_weight", 2.2).value,
+            line_curvature_weight=self.declare_parameter("line_curvature_weight", 4.).value,
+            straight_lookahead_m=self.declare_parameter("straight_lookahead_m", 6.9).value,
         )
         self.last_stamp = None
         self.route = self.create_publisher(Path, "/front_demo/opti_oa/path", 5)

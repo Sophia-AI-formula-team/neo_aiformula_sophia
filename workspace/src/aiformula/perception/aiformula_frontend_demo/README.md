@@ -8,7 +8,7 @@
 | geometric_hash | 语义观测、里程计 | 局部几何哈希与点到曲线配准的诊断结果 |
 | opti_oa | 当帧语义观测 | 通过整带检查的局部路径、通行带和状态 |
 
-默认 replay.launch.py 运行 semantic 与 opti_oa。通行带和中心线每帧重新计算。geometric_hash 可独立启动，用于诊断局部配准。独立节点的结果发布在 /front_demo 下。
+默认 replay.launch.py 运行 semantic 与 opti_oa。规划逐帧检查可行带。直道证据可靠时缩短预瞄并复用通过当帧校验的路径。geometric_hash 可独立启动，用于诊断局部配准。独立节点的结果发布在 /front_demo 下。
 
 斑马线和横向标记发布通行标记。已经确认的斑马线保留可见漆面，近端条纹被画幅裁短时使用整组形状维持识别。双白实线、绿地、路外和障碍物参加整带的逐像素禁行检查。
 
@@ -16,15 +16,15 @@
 
 ## 回放
 
-准备 ROS 2、NumPy、OpenCV、ONNX Runtime、相机标定和匹配的 YOLOP 640×640 ONNX 权重。依赖的 optimization_oa 包来自 PR #52。以下命令从仓库根目录运行。
+准备 ROS 2、NumPy、OpenCV 和相机标定。语义从 RGB、标定、地面颜色和几何规则得到，障碍专项检测覆盖本试验的锥桶。依赖的 optimization_oa 包来自 PR #52。以下命令从仓库根目录运行。
 
 ```
 colcon build --base-paths workspace/src --symlink-install --packages-up-to aiformula_frontend_demo
 source install/setup.bash
-ros2 launch aiformula_frontend_demo replay.launch.py model:=/absolute/path/yolop-640-640.onnx
+ros2 launch aiformula_frontend_demo replay.launch.py
 ```
 
-根据录包调整 image_topic、image_kind、info_topic、body_frame 和车宽等参数。输入 Bag 需要相机图像、标定和相机 TF。inference_provider 默认 auto，可选 cpu 或 dml。dml 需要安装支持 DirectML 的 ONNX Runtime。独立查看几何配准时可运行以下命令，里程计话题和车身坐标系按实际录包设置。
+根据录包调整 image_topic、image_kind、info_topic、body_frame 和车宽等参数。输入 Bag 需要相机图像、标定和相机 TF。独立查看几何配准时可运行以下命令，里程计话题和车身坐标系按实际录包设置。
 
 ```
 ros2 run aiformula_frontend_demo geometric_hash --ros-args -p odom_topic:=/odom -p body_frame:=base_link
@@ -32,12 +32,15 @@ ros2 run aiformula_frontend_demo geometric_hash --ros-args -p odom_topic:=/odom 
 
 ## 当前进度
 
-前视相机语义、通行带规划和现有 LYA 跟踪的闭环在 Unity 中已基本跑通。相同的内道起点与前方 9 m、17 m 两个锥桶配置完成一圈。赛道参考圈长 279.35 m，仿真用时 157.33 s。两个锥桶均通过，无碰撞，三个车轮全程留在柏油上。825 帧中有 814 帧生成可供 LYA 跟踪的路径，最长连续缺失为 2 帧。
+分岔处先确认当前车道的延续方向，再使用这条车道的白线曲率作为参考。只有标线证据和当前整车宽度带都支持通行时，才降低侧向分支的转向参考权重。白漆净距仍参与评分。可靠直道采用短预瞄，通过当前帧校验的路径可继续复用。
 
-- [Unity 整圈两倍速视频（80.1 秒）](evidence/unity_inner_cones_2x.mp4)
-- [Unity 试验结果](evidence/unity_inner_cones_result.json)
+本版在纯摄像头规则语义下完成 Unity 内道整圈。直道速度指令上限为 2.0 m/s。279.37 m 用时 120.98 s，静态和移动锥桶均通过且无接触。662 个处理帧中 649 帧有有效控制。移动锥附近最长连续缺失 13 帧，随后恢复。里程 267.5–271.2 m 的分岔中，前方 3.5 m 的最大左偏从 0.764 m 降至 0.295 m。
+
+- [本版 Unity 整圈两倍速视频](evidence/unity_camera_rules_branch_2x.mp4)
+- [本版 Unity 试验结果](evidence/unity_camera_rules_branch_result.json)
+- [早期静态锥桶试验](evidence/unity_inner_cones_result.json)
 
 ## 后续优化
 
-- **路径最优化**。继续优化候选选择、近端转向和曲率连续性，并减少复杂边界下的短暂无路径。
-- **红灯绕行**。补充红灯触发、借道通行和回归主路的完整逻辑，并进行闭环复测。
+- 继续验证复杂分岔、移动障碍和更高速度下的路径连续性。
+- 补充红灯触发、借道通行和回归主路的逻辑，并进行闭环复测。

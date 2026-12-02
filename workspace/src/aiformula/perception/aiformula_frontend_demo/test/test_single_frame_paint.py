@@ -3,10 +3,16 @@ import unittest
 import cv2
 import numpy as np
 
-from aiformula_frontend_demo.band_search import search_band
+from aiformula_frontend_demo.band_search import _heading_reference, search_band
 from aiformula_frontend_demo.common import decode_mask, encode_mask
 from aiformula_frontend_demo.oa_stage import OaStage, preferred_lane
-from aiformula_frontend_demo.semantic import SemanticStage
+from aiformula_frontend_demo.semantic import (
+    SemanticStage,
+    recover_clipped_crosswalk,
+    recover_clipped_transverse,
+    recover_near_seam_asphalt,
+    recover_surface_seams,
+)
 from aiformula_frontend_demo.surface_markings import surface_markings
 from optimization_oa.geometry import GroundCamera
 
@@ -42,7 +48,7 @@ class GroundFrame:
         self.boxes = boxes
         self.lane_mask = lane_mask
 
-    def infer(self, image):
+    def infer(self, image, camera):
         road = self.asphalt & ~self.paint if self.lane_mask else self.asphalt
         marking = self.paint if self.lane_mask else np.zeros_like(self.paint)
         return road, marking, list(self.boxes), np.zeros_like(road)
@@ -64,6 +70,86 @@ class SingleFramePaintTest(unittest.TestCase):
         self.assertEqual(prediction["status"], "full_band")
         for kind in ("transverse", "crosswalk"):
             self.assertTrue(np.any(band & (decode_mask(observation[f"{kind}_png"]) != 0)))
+
+    def test_reused_path_is_rechecked_and_new_obstacle_forces_search(self):
+        scene = GroundFrame(())
+        observation, _, _ = self.plan(scene)
+        planner = OaStage(.55, .08, 7.5, curvature_rate_weight=.09, switch_cost=.28)
+        first, _ = planner.step(dict(observation, stamp_ns=1_000_000_000), (0., 0., 0.))
+        self.assertTrue(first["band_checked"])
+        second, retained = planner.step(dict(observation, stamp_ns=1_200_000_000), (.15, 0., 0.))
+        self.assertTrue(second["band_checked"])
+        self.assertEqual(second["metrics"]["path_update"], "reuse")
+        self.assertFalse(second["metrics"]["searched"])
+
+        allowed = decode_mask(observation["drivable_png"]) != 0
+        blocker = np.zeros(allowed.shape, np.uint8)
+        cv2.fillPoly(blocker, [ground_rect(4.1, 4.55, -.48, .48)], 1)
+        self.assertTrue(np.any((retained.band != 0) & (blocker != 0)))
+        blocked = dict(observation, stamp_ns=1_400_000_000, obstacle_png=encode_mask(blocker),
+                       drivable_png=encode_mask(allowed & (blocker == 0)))
+        third, replanned = planner.step(blocked, (.30, 0., 0.))
+        self.assertTrue(third["metrics"]["searched"])
+        self.assertTrue(third["band_checked"])
+        self.assertNotEqual(third["metrics"]["path_update"], "reuse")
+        self.assertFalse(np.any((replanned.band != 0) & (blocker != 0)))
+        self.assertEqual(third["policy_hits"]["obstacle"], 0)
+
+    def test_short_verified_prefix_can_be_compared_when_extending_the_tail(self):
+        mask = GroundFrame(()).asphalt != 0
+        x = np.arange(.65, 3.8, .04)
+        old = np.column_stack((x, np.zeros_like(x), np.zeros_like(x)))
+        config = OaStage(.55, .08, 7.5).config
+        route = search_band(CAMERA, mask, config, previous=old, switch_cost=.28)
+        self.assertEqual(route.reason, "full_band")
+        self.assertTrue(route.metrics["near_prefix_verified"])
+        self.assertIsNotNone(route.metrics["overlap_rms_m"])
+
+    def test_heading_prefers_agreeing_markings_and_ignores_conflicts(self):
+        x = np.arange(1., 7., .25)
+        target, confidence = _heading_reference(x, ((x, .3*x+.10), (x, .3*x-.40)), None)
+        np.testing.assert_allclose(target[5:15], np.arctan(.3))
+        self.assertTrue(np.all(confidence[5:15] > .4))
+        _, confidence = _heading_reference(x, ((x, .6*(x-4.)), (x, -.6*(x-4.))), None)
+        self.assertTrue(np.all(confidence[5:15] == 0.))
+
+    def test_narrow_asphalt_seam_leaves_hard_restrictions_and_wide_holes(self):
+        scene = GroundFrame(())
+        asphalt = scene.asphalt != 0
+        asphalt[310:330, 349:351] = False
+        asphalt[310:330, 375:390] = False
+        protected = np.zeros_like(asphalt)
+        protected[320:326, 349:351] = True
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        patch = recover_surface_seams(asphalt, hsv, protected, CAMERA)
+        self.assertTrue(patch[316, 349])
+        self.assertFalse(np.any(patch & protected))
+        self.assertFalse(np.any(patch[310:330, 376:389]))
+
+    def test_clipped_transverse_paint_requires_pavement_on_both_sides(self):
+        scene = GroundFrame(((1.04, 1.18, -1.5, 1.5),))
+        asphalt = (scene.asphalt != 0) & (scene.paint == 0)
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        protected = np.zeros_like(asphalt)
+        protected[:, 200:214] = True
+        result = recover_clipped_transverse(hsv, asphalt, protected, CAMERA)
+        self.assertTrue(np.any(result))
+        self.assertFalse(np.any(result & protected))
+        self.assertFalse(np.any(result & (scene.paint == 0)))
+
+    def test_bottom_crop_recovers_a_broad_horizontal_mark_over_asphalt(self):
+        scene = GroundFrame(((.68, .96, -1.05, 1.05),))
+        asphalt = (scene.asphalt != 0) & (scene.paint == 0)
+        protected = np.zeros_like(asphalt)
+        protected[:, 414:428] = True
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        result = recover_clipped_transverse(hsv, asphalt, protected, CAMERA)
+        self.assertTrue(result[-1, 328])
+        self.assertFalse(np.any(result & protected))
+        self.assertFalse(np.any(result & (scene.paint == 0)))
+        observation, prediction, _ = self.plan(scene)
+        self.assertTrue(decode_mask(observation["drivable_png"])[-1, 328])
+        self.assertTrue(prediction["band_checked"])
 
     def test_reaches_a_bend_from_the_near_tracking_window(self):
         config = OaStage(.55, .08).config
@@ -103,6 +189,61 @@ class SingleFramePaintTest(unittest.TestCase):
         self.assertEqual(prediction["status"], "full_band")
         self.assertTrue(np.any(crosswalk & band))
         self.assertEqual(prediction["metrics"]["line_clearance_cost"], 0.)
+
+    def test_two_cropped_zebra_bars_are_neutral_pavement(self):
+        scene = GroundFrame([(.76, 1.25, y-.18, y+.18) for y in (-.62, .24)])
+        observation, prediction, band = self.plan(scene)
+        crossing = decode_mask(observation["crosswalk_png"]) != 0
+        self.assertTrue(np.any(crossing))
+        self.assertTrue(np.all(scene.paint[crossing]))
+        self.assertTrue(np.all(decode_mask(observation["drivable_png"])[crossing]))
+        self.assertTrue(np.any(band & crossing))
+        self.assertEqual(prediction["status"], "full_band")
+        self.assertEqual(prediction["metrics"]["line_clearance_cost"], 0.)
+        for kind in ("solid", "dashed", "unknown", "double_white"):
+            self.assertFalse(np.any(crossing & (decode_mask(observation[f"{kind}_png"]) != 0)))
+        self.assertFalse(any(mark["kind"] in ("solid", "dashed", "unknown") for mark in observation["markings"]))
+
+    def test_side_cropped_zebra_bar_corroborates_center_without_opening_unsupported_edge(self):
+        scene = GroundFrame(())
+        bars = [np.array([[250, 352], [378, 352], [382, 366], [244, 366]], np.int32),
+                np.array([[516, 352], [632, 352], [646, 366], [524, 366]], np.int32)]
+        cv2.fillPoly(scene.paint, bars, 1)
+        scene.bgr[scene.paint != 0] = 234
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        asphalt = (scene.asphalt != 0) & (scene.paint == 0)
+        protected = np.zeros_like(asphalt)
+        protected[355, 328:332] = True
+        recovered = recover_clipped_crosswalk(hsv, asphalt, protected, CAMERA)
+        self.assertTrue(recovered[-1, 329])
+        self.assertFalse(recovered[-1, 580])
+        self.assertFalse(np.any(recovered & protected))
+
+    def test_pair_of_solid_lines_at_crop_stays_hard(self):
+        scene = GroundFrame([(.65, 6.75, -.23, -.12), (.65, 6.75, .12, .23)])
+        observation, _, band = self.plan(scene)
+        crossing = decode_mask(observation["crosswalk_png"]) != 0
+        hard = decode_mask(observation["double_white_png"]) != 0
+        self.assertFalse(np.any(crossing))
+        self.assertEqual(observation["double_white_pairs"], 1)
+        self.assertTrue(np.any(hard))
+        self.assertFalse(np.any(band & hard))
+        self.assertFalse(np.any((decode_mask(observation["drivable_png"]) != 0) & hard))
+
+    def test_near_seam_connects_matched_asphalt_around_hard_and_wide_gaps(self):
+        scene = GroundFrame(())
+        scene.bgr[310:315] = 20
+        scene.bgr[328:348, 465:600] = 20
+        road = scene.asphalt != 0
+        road[310:] = False
+        protected = np.zeros_like(road)
+        protected[328:340, 320:350] = True
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        repaired = recover_near_seam_asphalt(scene.bgr, hsv, road, protected, CAMERA)
+        self.assertTrue(repaired[312, 350])
+        self.assertTrue(repaired[358, 355])
+        self.assertFalse(repaired[335, 500])
+        self.assertFalse(np.any(repaired & protected))
 
     def test_keeps_space_from_both_types_of_longitudinal_paint(self):
         for kind, ranges in (("solid", [(1.05, 7.2)]), ("dashed", [(1.05, 3.35), (4.7, 7.45)])):
@@ -218,7 +359,8 @@ class SingleFramePaintTest(unittest.TestCase):
         strokes = [(.78, .995, -1.3, .15)]
         clear, route, band = self.plan(GroundFrame(strokes, lane_mask=False))
         self.assertEqual(route["status"], "full_band")
-        paint = decode_mask(clear["unknown_png"]) != 0
+        paint = decode_mask(clear["transverse_png"]) != 0
+        self.assertFalse(np.any(paint & (decode_mask(clear["unknown_png"]) != 0)))
         self.assertTrue(np.any(band & paint))
 
         box = dict(xyxy=[259, 333, 330, 359], label="vehicle", score=.99)

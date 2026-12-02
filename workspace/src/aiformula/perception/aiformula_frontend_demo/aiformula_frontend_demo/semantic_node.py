@@ -9,13 +9,12 @@ from std_msgs.msg import String
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from .common import as_json, camera_dict, image_bgr, ns, transform_matrix
-from .semantic import SemanticStage, Yolop
+from .semantic import SemanticStage
 
 
 class SemanticNode(Node):
     def __init__(self):
         super().__init__("semantic")
-        model = self.declare_parameter("model", "").value
         width = self.declare_parameter("analysis_width", 800).value
         self.width = int(width)
         self.roi = float(self.declare_parameter("roi_top_ratio", .5).value)
@@ -24,18 +23,15 @@ class SemanticNode(Node):
         image = self.declare_parameter("image_topic", "/CAM_FRONT/image_rect_compressed").value
         info = self.declare_parameter("info_topic", "/CAM_FRONT/camera_info").value
         image_kind = self.declare_parameter("image_kind", "compressed").value
-        if not model or self.width < 160 or image_kind not in ("raw", "compressed"):
-            raise ValueError("Set model, select raw/compressed, and use analysis_width >= 160")
+        if self.width < 160 or image_kind not in ("raw", "compressed"):
+            raise ValueError("Select raw/compressed and use analysis_width >= 160")
         cv2.setNumThreads(2)
-        yolop = Yolop(model, self.declare_parameter("score", .30).value,
-                      self.declare_parameter("inference_threads", 3).value,
-                      provider=self.declare_parameter("inference_provider", "auto").value)
-        self.get_logger().info(f"YOLOP backend: {yolop.provider}")
-        self.worker = SemanticStage(yolop,
-                                    self.declare_parameter("scan_near_m", 2.).value,
-                                    self.declare_parameter("scan_far_m", 16.).value,
-                                    self.declare_parameter("lane_width_m", 3.35).value,
-                                    self.declare_parameter("orange_cone_candidates", False).value)
+        self.worker = SemanticStage(
+            near=self.declare_parameter("scan_near_m", 2.).value,
+            far=self.declare_parameter("scan_far_m", 16.).value,
+            lane_width=self.declare_parameter("lane_width_m", 3.35).value,
+            cone_candidates=self.declare_parameter("orange_cone_candidates", False).value)
+        self.get_logger().info("Camera semantics uses OpenCV rules")
         self.buffer = Buffer()
         self.listener = TransformListener(self.buffer, self)
         self.info = None

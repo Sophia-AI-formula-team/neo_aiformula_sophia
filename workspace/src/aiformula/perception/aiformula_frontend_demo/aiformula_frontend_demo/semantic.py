@@ -4,109 +4,11 @@ import numpy as np
 
 from optimization_oa.geometry import GroundCamera
 from .common import LANE_KEYS, encode_mask
+from .rule_masks import CameraRules
 from .markings import double_white_mask, extend_visible_white_tracks, marking_masks, marking_tracks, spans, visible_paint_pixels
 from .surface_markings import surface_markings
 
-RULE_SET = "asphalt-green-crosswalk-v22"
-
-
-def bottom_edge_candidates(road_margin):
-    """Weak, compact holes at the bottom of the 640-pixel model view."""
-    weak = np.zeros(road_margin.shape, dtype=bool)
-    depth = min(6, road_margin.shape[0])
-    if not np.any((road_margin[-depth:] <= 0) & (road_margin[-depth:] >= -.025)):
-        return weak
-    road = road_margin > 0
-    height, width = road.shape
-    _, labels, stats, _ = cv2.connectedComponentsWithStats((~road).astype(np.uint8))
-    kernel = np.ones((5, 5), np.uint8)
-    for index, (x, y, w, h, area) in enumerate(stats[1:], 1):
-        if y < height-depth or y+h != height or area > 80 or x == 0 or x+w == width:
-            continue
-        component = labels == index
-        rim = (cv2.dilate(component.astype(np.uint8), kernel) != 0) & ~component
-        if np.count_nonzero(road & rim) >= .90*np.count_nonzero(rim):
-            margins = road_margin[component]
-            # A borderline fragment can flag a compact component for
-            # re-inference even when some of its pixels scored lower.
-            if margins.max() >= -.025 and margins.min() >= -.25:
-                weak |= component
-            else:
-                weak |= component & (road_margin >= -.025)
-    return weak
-
-
-class Yolop:
-    def __init__(self, model_path, score=.30, threads=3, provider="auto"):
-        import onnxruntime as ort
-        available = ort.get_available_providers()
-        use_dml = provider == "dml" or (provider == "auto" and "DmlExecutionProvider" in available)
-        if provider not in ("auto", "cpu", "dml") or (use_dml and "DmlExecutionProvider" not in available):
-            raise ValueError(f"Unavailable ONNX Runtime provider {provider!r}: {available}")
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = threads
-        options.inter_op_num_threads = 1
-        options.enable_mem_pattern = not use_dml
-        providers = ["DmlExecutionProvider", "CPUExecutionProvider"] if use_dml else ["CPUExecutionProvider"]
-        self.session = ort.InferenceSession(str(model_path), options, providers=providers)
-        self.provider = self.session.get_providers()[0]
-        if provider == "dml" and self.provider != "DmlExecutionProvider":
-            raise RuntimeError("ONNX Runtime could not initialize DirectML")
-        self.input = self.session.get_inputs()[0].name
-        self.score = score
-
-    def _predict(self, canvas, outputs):
-        image = canvas.astype(np.float32)/255
-        image -= np.array([.485, .456, .406], np.float32)
-        image /= np.array([.229, .224, .225], np.float32)
-        inputs = {self.input: np.ascontiguousarray(image.transpose(2, 0, 1)[None])}
-        return self.session.run(outputs, inputs)
-
-    def infer(self, bgr):
-        h, w = bgr.shape[:2]
-        scale = min(640/w, 640/h)
-        sw, sh = round(w*scale), round(h*scale)
-        left, top = (640-sw)//2, (640-sh)//2
-        canvas = np.full((640, 640, 3), 114, np.uint8)
-        resized = cv2.resize(bgr, (sw, sh), interpolation=cv2.INTER_AREA)
-        canvas[top:top+sh, left:left+sw] = resized[:, :, ::-1]
-        det, drivable, marking = self._predict(canvas, ["det_out", "drive_area_seg", "lane_line_seg"])
-        bottom, right = top+sh, left+sw
-        raw_road = drivable[0, 1, top:bottom, left:right] - drivable[0, 0, top:bottom, left:right]
-        raw_marking = marking[0, 1, top:bottom, left:right] > marking[0, 0, top:bottom, left:right]
-        recovery = bottom_edge_candidates(raw_road) if bottom < canvas.shape[0] else np.zeros_like(raw_marking)
-        if recovery.any():
-            # Re-evaluate only the proposed fragments. Keep the original scores elsewhere.
-            mirrored = cv2.copyMakeBorder(canvas[top:bottom, left:right], 0, canvas.shape[0]-bottom,
-                                          0, 0, cv2.BORDER_REFLECT_101)
-            canvas[bottom:, left:right] = mirrored[sh:]
-            alternative, = self._predict(canvas, ["drive_area_seg"])
-            agreement = (alternative[0, 1, top:bottom, left:right] -
-                         alternative[0, 0, top:bottom, left:right]) >= .25
-            recovery &= agreement
-        masks = [cv2.resize(mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
-                 for mask in (raw_road > 0, raw_marking, recovery)]
-        rows = det.reshape(-1, det.shape[-1])
-        class_score = rows[:, 5:].max(axis=1)
-        scores = rows[:, 4] * class_score
-        valid = scores >= self.score
-        if not valid.any():
-            return masks[0], masks[1], [], masks[2]
-        rows, scores = rows[valid, :4], scores[valid]
-        scale_xy = np.array((sw/w, sh/h), dtype=float)
-        centers = (rows[:, :2] - [left, top])/scale_xy
-        wh = rows[:, 2:4]/scale_xy
-        xy0 = np.maximum(centers - wh/2, 0.)
-        xy1 = np.minimum(centers + wh/2, [w-1, h-1])
-        boxes = np.column_stack((xy0, np.maximum(0., xy1 - xy0)))
-        keep = cv2.dnn.NMSBoxes(boxes.tolist(), scores.tolist(), self.score, .45)
-        out = []
-        for i in np.asarray(keep).reshape(-1).astype(int):
-            if min(boxes[i, 2:]) < 3:
-                continue
-            out.append(dict(xyxy=np.r_[xy0[i], xy1[i]].round(2).tolist(),
-                            score=round(float(scores[i]), 3), label="vehicle"))
-        return masks[0], masks[1], out, masks[2]
+RULE_SET = "asphalt-green-crosswalk-v27"
 
 
 def tolerant_center(xs, ys):
@@ -269,6 +171,42 @@ def recover_connected_asphalt(frame, road, protected, camera):
     return recovered
 
 
+def recover_near_seam_asphalt(frame, hsv, road, protected, camera):
+    """Join color-matched pavement across a narrow dark texture seam near the car."""
+    recovered = np.zeros_like(road)
+    uv, depth = camera.ground_to_image([[1.75, 0.]])
+    if depth[0] <= .05 or not np.isfinite(uv).all():
+        return recovered
+    top = int(np.clip(np.ceil(uv[0, 1]), camera.height*camera.roi_top_ratio, camera.height))
+    if camera.height-top < 9:
+        return recovered
+
+    near = np.s_[top:, :]
+    local = cv2.medianBlur(frame[near], 5)
+    tone = cv2.cvtColor(local, cv2.COLOR_BGR2HSV)
+    visible = (tone[:, :, 1] <= 85) & (tone[:, :, 2] <= 165) & ~protected[near]
+    evidence = road[near] & visible
+    if np.count_nonzero(evidence) < 400:
+        return recovered
+    color = np.median(local[evidence], axis=0)
+    compatible = visible & (np.max(np.abs(local-color), axis=2) <= 18)
+    closed = cv2.morphologyEx(compatible.astype(np.uint8), cv2.MORPH_CLOSE,
+                              cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)),
+                              borderType=cv2.BORDER_REPLICATE) != 0
+    sat, value = hsv[near][:, :, 1], hsv[near][:, :, 2]
+    seam = closed & ~compatible & ~protected[near] & (sat <= 100) & (value <= color.max()-12)
+    if not seam.any():
+        return recovered
+
+    _, labels, stats, _ = cv2.connectedComponentsWithStats((compatible | seam).astype(np.uint8))
+    supports = np.bincount(labels[evidence & compatible], minlength=len(stats))
+    seam_regions = np.bincount(labels[seam], minlength=len(stats)) > 0
+    observed = seam_regions & (supports >= np.maximum(200, .15*stats[:, cv2.CC_STAT_AREA]))
+    observed[0] = False
+    recovered[near] = observed[labels] & ~road[near]
+    return recovered
+
+
 def recover_near_asphalt(frame, asphalt, protected, brightness, camera):
     """Recover bottom-edge asphalt supported by the same image at close range."""
     near_range_m = .32
@@ -337,6 +275,121 @@ def recover_compact_dark_gaps(asphalt, hsv, protected, camera):
         if np.median(hsv[sl][hole, 2]) <= np.median(hsv[sl][flanks, 2]) + 16:
             result[sl] |= hole
     return result
+
+
+def recover_surface_seams(asphalt, hsv, protected, camera):
+    """Repair only locally supported material gaps in the near pavement."""
+    uv, depth = camera.ground_to_image([[3.5, 0.]])
+    result = np.zeros_like(asphalt)
+    if depth[0] <= .05 or not np.isfinite(uv).all():
+        return result
+    top = int(np.clip(np.ceil(uv[0, 1]), camera.height*camera.roi_top_ratio, camera.height))
+    pavement = asphalt[top:].astype(np.uint8)
+    if pavement.shape[0] < 5:
+        return result
+    forbidden = cv2.dilate(protected[top:].astype(np.uint8), np.ones((3, 3), np.uint8)) != 0
+    closed = cv2.morphologyEx(pavement, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8),
+                              borderType=cv2.BORDER_REPLICATE)
+    count = cv2.boxFilter(pavement, cv2.CV_32S, (7, 7), normalize=False)
+    sat, value = hsv[top:, :, 1], hsv[top:, :, 2]
+    result[top:] = (closed != 0) & ~asphalt[top:] & (count >= 29) & ~forbidden & (sat <= 90) & (value <= 150)
+    return result
+
+
+def recover_clipped_crosswalk(hsv, asphalt, protected, camera):
+    # A group of coarse stripes can be clipped before the ground fit has
+    # enough longitudinal support. Only fill paint bracketed by actual asphalt.
+    top = max(int(np.ceil(camera.height*camera.roi_top_ratio)), camera.height-round(.265*camera.height))
+    rows = np.arange(top, camera.height)
+    if len(rows) < 3:
+        return np.zeros_like(asphalt)
+    try:
+        forward, scale, _ = camera.image_row_calibration(rows)
+    except ValueError:
+        return np.zeros_like(asphalt)
+    white = (hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 155) & ~protected
+    white[:top] = False
+    white[rows] &= ((forward-forward[-1]) <= .72)[:, None]
+    _, labels = cv2.connectedComponents(white.astype(np.uint8))
+    supported = supported_paint_pixels(white, asphalt, protected, camera, max_gap=.49)
+    bottom_bars = []
+    for label in np.unique(labels[-1, white[-1]]):
+        # A stripe may touch the image side at the bottom and have both
+        # asphalt flanks only higher up. It can confirm the group without
+        # opening any part of its own pixels that lacks two-flank support.
+        columns = np.flatnonzero(labels[-1] == label)
+        touching_side = columns[0] == 0 or columns[-1] == camera.width-1
+        width = len(columns)*scale[-1]
+        component = labels == label
+        if (.21 <= width <= .49 and (np.any(supported[-1, columns]) or touching_side) and
+                np.count_nonzero(supported & component) >= 12):
+            bottom_bars.append((columns.mean()*scale[-1], label))
+    # Only a wide, widely spaced pair can confirm a crop before longitudinal
+    # fitting. A double solid pair has a center separation of at most .55 m.
+    group = set()
+    bottom_bars.sort()
+    for (left, a), (right, b) in zip(bottom_bars, bottom_bars[1:]):
+        if .57 <= right-left <= 1.22:
+            group.update((a, b))
+    return supported & np.isin(labels, list(group))
+
+
+def recover_clipped_transverse(hsv, asphalt, protected, camera):
+    top = max(int(np.ceil(camera.height*camera.roi_top_ratio)), camera.height-round(.26*camera.height))
+    rows = np.arange(top, camera.height)
+    recovered = np.zeros_like(asphalt)
+    if len(rows) < 3:
+        return recovered
+    try:
+        forward, scale, _ = camera.image_row_calibration(rows)
+    except ValueError:
+        return recovered
+    blocked = protected[rows]
+    floor = asphalt[rows] & ~blocked
+    light = hsv[rows, :, 2].astype(np.int16)
+    white = (hsv[rows, :, 1] <= 85) & (light >= 155) & ~blocked
+    index = np.arange(len(rows))[:, None]
+    columns = np.arange(camera.width)
+    barrier = ~(floor | white)
+    ahead = np.maximum.accumulate(np.where(floor, index, -1), axis=0)
+    behind = np.minimum.accumulate(np.where(floor, index, len(rows))[::-1], axis=0)[::-1]
+    first = ahead.clip(0, len(rows)-1)
+    last = behind.clip(0, len(rows)-1)
+    ahead_stop = np.maximum.accumulate(np.where(barrier, index, -1), axis=0)
+    behind_stop = np.minimum.accumulate(np.where(barrier, index, len(rows))[::-1], axis=0)[::-1]
+    thickness = forward[first]-forward[last]
+    flank = np.maximum(light[first, columns], light[last, columns])
+    bounded = (ahead > ahead_stop) & (behind < behind_stop) & (thickness <= .26)
+    supported = white & bounded & (light >= flank+18)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(supported.astype(np.uint8))
+    for label, (_, y, width, height, area) in enumerate(stats[1:], 1):
+        span = width*scale[y+height//2]
+        depth = forward[y]-forward[y+height-1]
+        if area >= 25 and span >= max(.58, 2.*depth):
+            recovered[rows] |= labels == label
+
+    # At the bottom crop the rear flank is outside the camera. Require an
+    # unusually broad, straight visible paint edge against asphalt instead.
+    clipped = (white & white[-1] & (ahead > ahead_stop) &
+               (behind_stop == len(rows)) & (forward[first]-forward[-1] <= .17) &
+               (light >= light[first, columns]+18))
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(clipped.astype(np.uint8))
+    for label, (u, y, width, height, area) in enumerate(stats[1:], 1):
+        if y+height != len(rows) or width*scale[-1] < 1.05 or area < 80:
+            continue
+        patch = labels[:, u:u+width] == label
+        visible = patch.any(axis=0)
+        edge_u = u + np.flatnonzero(visible)
+        edge_v = rows[np.argmax(patch[:, visible], axis=0)]
+        try:
+            x, lateral = camera.image_to_ground(np.column_stack((edge_u, edge_v))).T[:2]
+        except ValueError:
+            continue
+        fit = np.polynomial.polynomial.polyfit(lateral, x, 1)
+        residual = np.abs(x-np.polynomial.polynomial.polyval(lateral, fit))
+        if abs(fit[1]) <= .45 and np.quantile(residual, .9) <= .035:
+            recovered[rows] |= labels == label
+    return recovered
 
 
 def asphalt_and_paint(frame, hsv, road_support, marking, masks, blocked, camera):
@@ -452,10 +505,16 @@ class CorridorExtractor:
     def extract(self, frame, hsv, road, marking, blocked_floor, camera, edge_support):
         road = (road != 0) & ~blocked_floor
         connected_asphalt = recover_connected_asphalt(frame, road, blocked_floor, camera)
+        connected_asphalt |= recover_near_seam_asphalt(frame, hsv, road | connected_asphalt, blocked_floor, camera)
         road |= connected_asphalt
         ground_masks, ground_marks = surface_markings(frame, road, blocked_floor, camera)
+        pavement = road & (hsv[:, :, 1] <= 105) & (hsv[:, :, 2] < 155)
+        clipped_crosswalk = recover_clipped_crosswalk(hsv, pavement, blocked_floor, camera)
+        clipped_transverse = recover_clipped_transverse(hsv, pavement, blocked_floor, camera)
+        ground_masks["crosswalk"] |= clipped_crosswalk
+        ground_masks["transverse"] |= clipped_transverse & (ground_masks["crosswalk"] == 0)
         surface_paint = (ground_masks["transverse"] | ground_masks["crosswalk"]) != 0
-        ground_longitudinal = ground_masks.pop("longitudinal") != 0
+        ground_longitudinal = (ground_masks.pop("longitudinal") != 0) & ~surface_paint
         u, v, valid = self.sample(camera)
         drive, paint, blocked = [np.zeros(valid.shape, bool) for _ in range(3)]
         drive[valid], paint[valid], blocked[valid] = (
@@ -484,8 +543,10 @@ class CorridorExtractor:
         near_asphalt = recover_near_asphalt(frame, asphalt, protected, brightness, camera)
         near_paint = recover_clipped_paint(hsv, asphalt | near_asphalt, base_road, protected, camera)
         white_paint |= near_paint
-        road_surface = asphalt | white_paint | near_asphalt
-        edge_repaired = ((edge_candidate | connected_asphalt) & asphalt) | near_asphalt | near_paint
+        road_surface = asphalt | near_asphalt | white_paint
+        seam = recover_surface_seams(road_surface, hsv, protected, camera)
+        road_surface |= seam
+        edge_repaired = ((edge_candidate | connected_asphalt) & asphalt) | near_asphalt | near_paint | seam
         # Restore visible paint thickness near a classified track. A paint
         # pixel assigned to a hard restriction cannot be reclassified here.
         paint = white_paint & ~protected & ~surface_paint
@@ -502,7 +563,7 @@ class CorridorExtractor:
         road_surface |= verified_paint
         masks["unknown"][~visible_floor | ((masks["dashed"] | masks["solid"]) != 0)] = 0
         unassigned = (masks["dashed"] | masks["solid"] | masks["unknown"]) == 0
-        masks["unknown"] |= ((ground_longitudinal | near_paint) & ~protected & unassigned).astype(np.uint8)
+        masks["unknown"] |= ((ground_longitudinal | near_paint) & visible_floor & unassigned).astype(np.uint8)
         drive[valid] = road_surface[v[valid], u[valid]]
 
         guidance = [[] for _ in self.stations]
@@ -587,16 +648,16 @@ def orange_cones(bgr, road, roi):
 
 
 class SemanticStage:
-    def __init__(self, model, near=2., far=13., lane_width=3.35, cone_candidates=False):
+    def __init__(self, rules=None, near=2., far=13., lane_width=3.35, cone_candidates=False):
         self.cone_candidates = bool(cone_candidates)
-        self.model = model
+        self.rules = CameraRules() if rules is None else rules
         self.extractor = CorridorExtractor(near, far, lane_width)
 
     def step(self, bgr, stamp_ns, image_frame, body_frame, calibration):
         camera = GroundCamera(**calibration)
         if bgr.shape[:2] != (camera.height, camera.width):
             raise ValueError("camera calibration and image dimensions disagree")
-        road, marking, boxes, edge_support = self.model.infer(bgr)
+        road, marking, boxes, edge_support = self.rules.infer(bgr, camera)
         if self.cone_candidates:
             boxes.extend(orange_cones(bgr, road, camera.roi_top_ratio))
         obstacles = np.zeros_like(road)

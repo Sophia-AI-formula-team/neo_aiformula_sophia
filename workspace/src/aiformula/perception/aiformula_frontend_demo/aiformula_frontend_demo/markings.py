@@ -106,6 +106,14 @@ class Marking:
             # The geometric guide includes gaps between observed dashes.
             # The label mask still contains only the painted pixels.
             info["curve_m"] = np.column_stack((x[self.rows], self.lateral)).round(4).tolist()
+        elif len(self.rows) >= 2:
+            # Ambiguous paint type can still have strong local divider geometry.
+            runs = spans(self.present)
+            if runs and self.present.mean() >= .60:
+                start, stop = max(runs, key=lambda interval: interval[1]-interval[0])
+                if x[self.rows[stop-1]]-x[self.rows[start]] >= 2.25:
+                    shown = slice(start, stop)
+                    info["curve_m"] = np.column_stack((x[self.rows[shown]], self.lateral[shown])).round(4).tolist()
         return info
 
 
