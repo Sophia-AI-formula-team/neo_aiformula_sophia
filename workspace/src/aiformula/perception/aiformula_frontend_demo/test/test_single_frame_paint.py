@@ -9,6 +9,7 @@ from aiformula_frontend_demo.oa_stage import OaStage, preferred_lane
 from aiformula_frontend_demo.semantic import (
     SemanticStage,
     recover_clipped_crosswalk,
+    recover_clipped_paint,
     recover_clipped_transverse,
     recover_near_seam_asphalt,
     recover_surface_seams,
@@ -61,6 +62,23 @@ class SingleFramePaintTest(unittest.TestCase):
         prediction, result = OaStage(.55, .08, 7.5).step(scene_observation)
         return scene_observation, prediction, result.band != 0
 
+    def test_oblique_stroke_clipped_at_bottom_uses_local_asphalt_flanks(self):
+        shape = (CAMERA.height, CAMERA.width)
+        stroke = np.zeros(shape, np.uint8)
+        cv2.line(stroke, (130, 365), (689, 311), 1, 10)
+        paint = stroke != 0
+        floor = (np.arange(CAMERA.height)[:, None] >= 250) & ~paint
+        hsv = np.full((*shape, 3), (90, 15, 105), np.uint8)
+        hsv[paint] = (85, 8, 194)
+        recovered = recover_clipped_paint(hsv, floor, floor, np.zeros(shape, bool), CAMERA)
+        self.assertGreater(np.count_nonzero(recovered[-1]), 75)
+        self.assertFalse(np.any(recovered & ~paint))
+
+        barrier = np.zeros(shape, bool)
+        barrier[-34:, 80:220] = True
+        blocked = recover_clipped_paint(hsv, floor, floor, barrier, CAMERA)
+        self.assertFalse(np.any(barrier & blocked))
+
     def test_crosswalk_and_transverse_keep_through_path(self):
         observation, prediction, band = self.plan(GroundFrame(CROSSING))
         markings = {mark["kind"]: mark for mark in observation["markings"]}
@@ -70,6 +88,31 @@ class SingleFramePaintTest(unittest.TestCase):
         self.assertEqual(prediction["status"], "full_band")
         for kind in ("transverse", "crosswalk"):
             self.assertTrue(np.any(band & (decode_mask(observation[f"{kind}_png"]) != 0)))
+
+    def test_red_crossing_is_invariant_to_white_marking_references(self):
+        thin = (2.9, 13.2, 2.10, 2.24)
+        broad = (3.1, 10.8, 1.29, 1.66)
+        observation, _, _ = self.plan(GroundFrame(CROSSING+[thin, broad]))
+        marks = observation["markings"]
+        guides = [mark for mark in marks if mark.get("narrow_white_samples", 0) >= 5]
+        self.assertEqual(len(guides), 1)
+        self.assertEqual(guides[0]["kind"], "solid")
+        self.assertLessEqual(guides[0]["width_m"], .24)
+        self.assertGreater(np.median(np.asarray(guides[0]["curve_m"])[:, 1]), 2.)
+        self.assertIn("crosswalk", {mark["kind"] for mark in marks})
+        self.assertIn("transverse", {mark["kind"] for mark in marks})
+
+        results = []
+        for markings in (marks, []):
+            planner = OaStage(.55, .08, 11.5, red_detour_enabled=True, red_detour_trigger_m=11.5)
+            for frame in (1, 2, 3):
+                local = dict(observation, stamp_ns=frame*100_000_000, markings=markings,
+                             red_signals=[{"forward_m": 10., "lateral_m": -.6}])
+                status, plan = planner.step(local, (0., 0., 0.))
+            self.assertTrue(status["band_checked"])
+            self.assertFalse(np.any((plan.band != 0) & ~plan.allowed))
+            results.append((status["path"], status["metrics"]["score"]))
+        self.assertEqual(*results)
 
     def test_reused_path_is_rechecked_and_new_obstacle_forces_search(self):
         scene = GroundFrame(())
@@ -219,6 +262,80 @@ class SingleFramePaintTest(unittest.TestCase):
         self.assertFalse(recovered[-1, 580])
         self.assertFalse(np.any(recovered & protected))
 
+    def test_oblique_bottom_cropped_crosswalk_reopens_only_pavement_supported_bars(self):
+        scene = GroundFrame(())
+        heading = np.deg2rad(-24.)
+        along = np.array([np.cos(heading), np.sin(heading)])
+        across = np.array([-along[1], along[0]])
+        bars = []
+        for offset in (-.33, .59):
+            corners = np.array([a*along + b*across for a, b in
+                                ((.50, offset-.228), (1.53, offset-.228),
+                                 (1.53, offset+.228), (.50, offset+.228))])
+            uv, _ = CAMERA.ground_to_image(corners)
+            bars.append(np.rint(uv).astype(np.int32))
+        cv2.fillPoly(scene.paint, bars, 1)
+        scene.bgr[scene.paint != 0] = 234
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        asphalt = (scene.asphalt != 0) & (scene.paint == 0)
+        protected = np.zeros_like(asphalt)
+        protected[350:356, 279:285] = True
+        recovered = recover_clipped_crosswalk(hsv, asphalt, protected, CAMERA)
+        self.assertGreater(np.count_nonzero(recovered[-1]), 100)
+        self.assertTrue(np.all(scene.paint[recovered]))
+        self.assertFalse(np.any(recovered & protected))
+        cv2.fillPoly(scene.bgr, bars[-1:], (70, 70, 70))
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        self.assertFalse(np.any(recover_clipped_crosswalk(hsv, asphalt, protected, CAMERA)))
+
+    def test_side_crop_confirms_a_second_stripe_cut_off_at_the_bottom(self):
+        scene = GroundFrame(())
+        direction = np.array([.922, -.387])
+        normal = np.array([.387, .922])
+        bars = []
+        for offset, tip in ((.78, .90), (1.7, 1.015)):
+            corners = [x*direction+y*normal for x, y in
+                       ((.43, offset-.225), (tip, offset-.225),
+                        (tip, offset+.225), (.43, offset+.225))]
+            uv, _ = CAMERA.ground_to_image(corners)
+            bars.append(np.rint(uv).astype(np.int32))
+        cv2.fillPoly(scene.paint, bars, 1)
+        scene.bgr[scene.paint != 0] = 226
+        hsv = cv2.cvtColor(scene.bgr, cv2.COLOR_BGR2HSV)
+        asphalt = (scene.asphalt != 0) & (scene.paint == 0)
+        _, labels = cv2.connectedComponents(scene.paint)
+        side = labels == 1
+        bottom = labels == 2
+        self.assertTrue(side[:, 0].any() and not side[-1].any())
+        self.assertTrue(bottom[-1].any() and not bottom[:, 0].any())
+        recovered = recover_clipped_crosswalk(hsv, asphalt, np.zeros_like(asphalt), CAMERA)
+        self.assertTrue(recovered[-1, bottom[-1]].all())
+        self.assertFalse(recovered[:, 0].any())
+        self.assertTrue(np.all(scene.paint[recovered]))
+
+    def test_two_oblique_stripes_with_visible_ends_form_a_crosswalk(self):
+        scene = GroundFrame(())
+        heading = np.deg2rad(-53.)
+        along = np.array([np.cos(heading), np.sin(heading)])
+        across = np.array([-along[1], along[0]])
+        polygons = []
+        for offset in (-.45, .45):
+            corners = np.array([np.array([3.3, -1.])+a*along+b*across for a, b in
+                                ((-1.3, offset-.22), (1.3, offset-.22),
+                                 (1.3, offset+.22), (-1.3, offset+.22))])
+            uv, _ = CAMERA.ground_to_image(corners)
+            polygons.append(np.rint(uv).astype(np.int32))
+        cv2.fillPoly(scene.paint, polygons, 1)
+        scene.bgr[scene.paint != 0] = 226
+        observation, _, _ = self.plan(scene)
+        crossing = decode_mask(observation["crosswalk_png"]) != 0
+        self.assertGreater(np.count_nonzero(crossing & (scene.paint != 0)), 500)
+        self.assertTrue(np.all(decode_mask(observation["drivable_png"])[crossing]))
+        self.assertTrue(any(mark["kind"] == "crosswalk" and mark["stripes"] == 2
+                            for mark in observation["markings"]))
+        for kind in ("solid", "dashed", "unknown", "double_white"):
+            self.assertFalse(np.any(crossing & (decode_mask(observation[f"{kind}_png"]) != 0)))
+
     def test_pair_of_solid_lines_at_crop_stays_hard(self):
         scene = GroundFrame([(.65, 6.75, -.23, -.12), (.65, 6.75, .12, .23)])
         observation, _, band = self.plan(scene)
@@ -337,7 +454,8 @@ class SingleFramePaintTest(unittest.TestCase):
         for kind, strokes in cases.items():
             with self.subTest(kind=kind):
                 observation, prediction, band = self.plan(GroundFrame(strokes))
-                marked = decode_mask(observation[f"{kind}_png"]) != 0
+                mask = "unknown_png" if kind == "solid" else "dashed_png"
+                marked = decode_mask(observation[mask]) != 0
                 self.assertIn(kind, {mark["kind"] for mark in observation["markings"]})
                 self.assertEqual(prediction["status"], "full_band")
                 self.assertTrue(np.any(marked & band))

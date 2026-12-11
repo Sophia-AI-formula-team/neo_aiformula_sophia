@@ -50,6 +50,52 @@ class CameraRulesTests(unittest.TestCase):
         self.assertTrue(np.any((result.band != 0) & (decode_mask(observation["crosswalk_png"]) != 0)))
         self.assertFalse(np.any((result.band != 0) & (decode_mask(observation["green_png"]) != 0)))
 
+    def test_bottom_band_width_is_a_checked_ground_width(self):
+        frame = GroundFrame(())
+        observation = self.observe(frame)
+        planner = OaStage(.66, .08, 7.5, band_bottom_width_ratio=.70)
+        prediction, result = planner.step(observation)
+        self.assertTrue(prediction["band_checked"])
+        config = planner.config
+        ground_width = config.vehicle_width_m + 2 * config.clearance_m
+        self.assertGreaterEqual(ground_width, .82)
+        self.assertLessEqual(np.count_nonzero((result.band != 0) &
+                                               (decode_mask(observation["drivable_png"]) == 0)), 0)
+        lengths = np.count_nonzero(result.band, axis=1)
+        rows = np.flatnonzero(lengths)
+        self.assertGreater(lengths[rows[-4:]].max() / CAMERA.width, .66)
+        self.assertLess(lengths[rows[-4:]].max() / CAMERA.width, .74)
+        self.assertLess(lengths[rows[len(rows)//2]], lengths[rows[-4:]].max())
+
+    def test_green_edge_white_detected_with_asphalt_on_one_flank(self):
+        frame = GroundFrame([(1.25, 8., 1.72, 1.87), (1.25, 8., -.22, -.04)])
+        green = np.zeros_like(frame.asphalt)
+        cv2.fillPoly(green, [ground_rect(.35, 12., 1.87, 4.)], 1)
+        frame.bgr[green != 0] = (70, 106, 79)
+        obs = SemanticStage(rules=frame, near=.50, far=10., lane_width=1.80).step(
+            frame.bgr, 1, "camera", "base_footprint", CALIBRATION)
+        solid = decode_mask(obs["solid_png"]) != 0
+        allowed = decode_mask(obs["drivable_png"]) != 0
+        self.assertEqual(sum(mark.get("green_boundary", False) for mark in obs["markings"]), 1)
+        pixels, _ = CAMERA.ground_to_image([[4., 1.79], [4., -.13]])
+        boundary, reference = ((v, u) for u, v in np.rint(pixels).astype(int))
+        self.assertTrue(solid[boundary])
+        self.assertFalse(solid[reference])
+        self.assertTrue(allowed[reference])
+        self.assertFalse(np.any(allowed & (decode_mask(obs["green_png"]) != 0)))
+
+    def test_interior_white_is_a_reference_without_a_preferred_band_boundary(self):
+        frame = GroundFrame([(1.25, 8., .72, .87)])
+        obs = SemanticStage(rules=frame, near=.5, far=10., lane_width=1.80).step(
+            frame.bgr, 1, "camera", "base_footprint", CALIBRATION)
+        self.assertTrue(any(mark.get("green_boundary") is False and mark["kind"] == "solid"
+                            for mark in obs["markings"]))
+        self.assertFalse(np.any(decode_mask(obs["solid_png"])))
+        prediction, _ = OaStage(.55, .08, 7.5, solid_crossing_weight=1., line_trend_weight=1.).step(obs)
+        self.assertTrue(prediction["band_checked"])
+        self.assertEqual(prediction["metrics"]["lane_policy"], "unobserved")
+        self.assertGreater(prediction["metrics"]["line_trend_span_m"], 2.)
+
     def test_real_pair_of_double_white_stays_excluded(self):
         frame = GroundFrame([(1.2, 6.75, .48, .58), (1.2, 6.75, .75, .87)])
         observation = self.observe(frame)

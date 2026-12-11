@@ -1,4 +1,6 @@
 """Select a camera-space band directly from the current semantic mask."""
+from dataclasses import replace
+
 import cv2
 import numpy as np
 
@@ -9,11 +11,17 @@ from .band_search import search_band
 from .branch_reference import select_branch_reference
 from .common import decode_mask
 from .detour import DetourTracker
+from .center_crossing import CenterCrossing
+from .red_detour import RedDetour
 from .semantic import RULE_SET
 
 
 def policy_layers(semantic):
-    if semantic.get("rule_set") != RULE_SET:
+    if semantic.get("rule_set") not in (
+        RULE_SET,
+        "asphalt-green-crosswalk-v32", "asphalt-green-crosswalk-v31", "asphalt-green-crosswalk-v30",
+        "asphalt-green-crosswalk-v29", "asphalt-green-crosswalk-v28", "asphalt-green-crosswalk-v27",
+    ):
         raise ValueError("semantic observation uses obsolete lane rules")
     road = decode_mask(semantic["road_png"]) != 0
     obstacle = decode_mask(semantic["obstacle_png"]) != 0
@@ -147,7 +155,17 @@ class OaStage:
                  length_weight=1., curvature_weight=.25, line_clearance_m=.25,
                  curvature_rate_weight=0., switch_cost=0., refresh_interval_s=.60, direction_weight=0.,
                  solid_crossing_weight=0., lane_keep_s=0., max_strip_checks=0, line_trend_weight=0.,
-                 detour_side_weight=0., line_curvature_weight=0., straight_lookahead_m=0.):
+                 detour_side_weight=0., line_curvature_weight=0., straight_lookahead_m=0.,
+                 red_detour_enabled=False, red_detour_trigger_m=8.5, red_detour_interior_side=0,
+                 red_detour_interior_offset_m=1.65, red_detour_layout="center", red_use_lya_sweep=False,
+                 red_center_hybrid=False, red_center_first_lap_wait=False,
+                 red_enforce_motion_reachability=True, red_trace_candidates=False, red_keep_corridor=False,
+                 band_bottom_width_ratio=0., red_track_exit=False, red_track_exit_connectivity=False,
+                 red_entry_paint_recovery=False, red_seek_reanchor=False, red_entry_paint_elbow=False,
+                 red_semantic_exit=False, red_rolling_corridor=False, red_independent_exit_direction=False):
+        self.red_entry_paint_recovery = red_entry_paint_recovery
+        self.red_entry_paint_elbow = red_entry_paint_elbow
+        self.red_enforce_motion_reachability = red_enforce_motion_reachability
         self.origin_x = float(origin_x)
         self.line_clearance_m = float(line_clearance_m)
         if not np.isfinite(self.line_clearance_m) or self.line_clearance_m < 0.:
@@ -157,6 +175,10 @@ class OaStage:
                                     max_lane_gap_m=max_lane_gap, length_weight=length_weight,
                                     smoothness_weight=curvature_weight, reference_weight=0.)
         self.config.validate()
+        self._base_config = self.config
+        self.band_bottom_width_ratio = float(band_bottom_width_ratio)
+        if not 0. <= self.band_bottom_width_ratio < 1.:
+            raise ValueError("invalid bottom band width ratio")
         self.curvature_rate_weight = float(curvature_rate_weight)
         self.switch_cost = float(switch_cost)
         self.direction_weight = float(direction_weight)
@@ -188,6 +210,21 @@ class OaStage:
         if not np.isfinite(detour_side_weight) or detour_side_weight < 0.:
             raise ValueError("invalid obstacle side weight")
         self.detour = DetourTracker(detour_side_weight) if detour_side_weight else None
+        if red_detour_layout not in ("center", "apron"):
+            raise ValueError("invalid red detour layout")
+        self.red_detour = None
+        if red_detour_enabled:
+            self.red_detour = (CenterCrossing(red_detour_trigger_m, calibrated_turns=red_use_lya_sweep,
+                                             hybrid=red_center_hybrid, first_lap_wait=red_center_first_lap_wait,
+                                             interior_side=red_detour_interior_side,
+                                             enforce_motion_reachability=red_enforce_motion_reachability,
+                                             trace_candidates=red_trace_candidates, keep_corridor=red_keep_corridor,
+                                             track_exit=red_track_exit, track_exit_connectivity=red_track_exit_connectivity,
+                                             seek_reanchor=red_seek_reanchor, semantic_exit=red_semantic_exit,
+                                             rolling_corridor=red_rolling_corridor,
+                                             independent_exit_direction=red_independent_exit_direction)
+                               if red_detour_layout == "center" else
+                               RedDetour(red_detour_trigger_m, red_detour_interior_side, red_detour_interior_offset_m))
 
     def _aligned_previous(self, pose, stamp, frame):
         if self.previous is None or pose is None:
@@ -205,7 +242,10 @@ class OaStage:
         return np.column_stack((points, path[:, 2]+yaw))
 
     def _lane_preference(self, camera, markings, pose, stamp, frame):
-        guides = _observed_guides(camera, markings, self.origin_x, self.config,
+        # New observations carry the boundary policy independently of the
+        # type of visible paint used by normal direction and curvature costs.
+        boundaries = [mark for mark in markings if mark.get("green_boundary", True)]
+        guides = _observed_guides(camera, boundaries, self.origin_x, self.config,
                                   include_solid=bool(self.solid_crossing_weight))
         if pose is None or not self.lane_keep_ns:
             self.lane_guides.clear()
@@ -255,10 +295,10 @@ class OaStage:
             conflicts = x >= .5 and ((preferred is None or in_lane) and abs(y-center) <= half_width+.65)
             yield point, conflicts
 
-    def step(self, semantic, ego_pose=None):
+    def step(self, semantic, ego_pose=None, *, image=None):
         stamp = int(semantic["stamp_ns"])
         frame = semantic["body_frame"]
-        use_pose = self.switch_cost or self.lane_keep_ns or self.detour
+        use_pose = self.switch_cost or self.lane_keep_ns or self.detour or self.red_detour
         pose = np.asarray(ego_pose, dtype=float) if ego_pose is not None and use_pose else None
         if pose is not None and (pose.shape != (3,) or not np.isfinite(pose).all()):
             pose = None
@@ -272,6 +312,16 @@ class OaStage:
         origin[0] -= self.origin_x
         calibration["origin"] = origin
         camera = GroundCamera(**calibration)
+        if self.band_bottom_width_ratio:
+            # Convert the desired near-image width to meters once per calibration
+            # frame. All searches use this width on the ground, including turns.
+            center = (camera.width - 1) / 2
+            radius = center * self.band_bottom_width_ratio
+            bottom = camera.height - 1
+            edges = camera.image_to_ground([[center-radius, bottom], [center+radius, bottom]])
+            half_width = np.linalg.norm(edges[1]-edges[0]) / 2
+            base = self._base_config
+            self.config = replace(base, clearance_m=max(base.clearance_m, half_width-base.vehicle_width_m/2))
         layers = policy_layers(semantic)
         allowed = decode_mask(semantic["drivable_png"]) != 0
         shape = (camera.height, camera.width)
@@ -279,6 +329,42 @@ class OaStage:
             raise ValueError("semantic mask does not match camera")
         if np.any(allowed & np.logical_or.reduce(list(layers.values()))):
             raise ValueError("semantic allowed area overlaps a forbidden layer")
+        red_completion = None
+        if self.red_detour is not None:
+            red_camera = GroundCamera(**semantic["calibration"])
+            signal_options = {}
+            if isinstance(self.red_detour, CenterCrossing):
+                signal_options["signals_green"] = semantic.get("green_signals", ())
+                if self.red_entry_paint_recovery and image is not None:
+                    def repair_entry():
+                        from .entry_paint_recovery import entry_paint_recovery
+                        protected = layers["green"] | layers["obstacle"] | layers["double_white"]
+                        if self.red_entry_paint_elbow:
+                            return entry_paint_recovery(image, allowed, protected, red_camera, allow_elbow=True)
+                        return entry_paint_recovery(image, allowed, protected, red_camera)
+                    signal_options["entry_paint"] = repair_entry
+            red = self.red_detour.step(red_camera, allowed, self.config,
+                                       semantic.get("red_signals", ()), pose, stamp, green=layers["green"], **signal_options)
+            red_completion = self.red_detour.take_completion()
+            if red is not None:
+                self.previous = None
+                self.previous_straight = False
+                self.lane_guides.clear()
+                if self.detour is not None:
+                    self.detour.clear()
+                if len(red.path):
+                    valid_red = red.band > 0
+                    if not valid_red.any() or np.any(valid_red & ~red.allowed):
+                        raise RuntimeError("Red bypass band violates occupancy constraints")
+                    if self.red_enforce_motion_reachability and red.metrics.get("red_motion_reachable") is False:
+                        red.reason = ("red_brake_for_reachable_turn" if red.metrics.get("red_motion_observed")
+                                      else "red_wait_for_motion")
+                    else:
+                        metadata.update(path=red.path.round(5).tolist(), band_checked=True,
+                                        policy_hits={key: int(np.count_nonzero(valid_red & layer))
+                                                     for key, layer in layers.items()})
+                metadata.update(status=red.reason, metrics=red.metrics)
+                return metadata, red
         markings = semantic.get("markings", ())
         guides, held_guides = self._lane_preference(camera, markings, pose, stamp, frame)
         preferred = _preferred_mask(camera, guides)
@@ -376,6 +462,11 @@ class OaStage:
                               branch_reference_kind=(references[through][0] if through is not None else None),
                               branch_suppressed_kinds=sorted(references[index][0] for index in branches),
                               branch_forward_yaw_rad=(float(np.arctan(forward)) if forward is not None else None))
+        if isinstance(self.red_detour, CenterCrossing) and self.red_detour.lap is not None:
+            result.metrics.update(red_lap_reference_ready=self.red_detour.lap.ready,
+                                  red_lap_reference_length_m=self.red_detour.lap.length_m)
+        if red_completion is not None:
+            result.metrics.update(red_completion)
         if searched:
             self.last_search_ns = stamp
         self.previous_straight = bool(len(result.path) and result.metrics.get("horizon_mode") == "straight")

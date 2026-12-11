@@ -156,11 +156,19 @@ def crosswalk_groups(strokes):
                     continue
             runs.append([item])
         for run in runs:
-            if len(run) < 3 or not any(stroke.label == seed.label for _, stroke in run):
+            if len(run) < 2 or not any(stroke.label == seed.label for _, stroke in run):
                 continue
             group = [stroke for _, stroke in run]
             if sum(stroke.both_flanks for stroke in group) < 2:
                 continue
+            if len(group) == 2:
+                # An oblique view can show just two broad stripes. Require
+                # nearby, similarly long paint and a wider spacing than lane pairs.
+                if run[1][0]-run[0][0] < .59 or not all(
+                        not stroke.clipped and stroke.center[0] <= 4.25 and
+                        .34 <= stroke.width <= .57 and 1.50 <= stroke.length <= 4.5
+                        for stroke in group):
+                    continue
             used.update(stroke.label for stroke in group)
             yield group
             break

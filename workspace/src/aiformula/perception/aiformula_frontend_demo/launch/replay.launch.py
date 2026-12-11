@@ -15,6 +15,9 @@ def generate_launch_description():
         "lane_width_m": "3.35", "lookahead_m": "11.5", "clearance_m": "0.1",
         "orange_cone_candidates": "false", "camera_info_is_static": "false",
         "length_weight": "1.0", "curvature_weight": "0.25", "line_clearance_m": "0.25",
+        "red_detour_enabled": "false", "red_detour_layout": "center", "red_detour_odom_topic": "/odom",
+        "red_detour_trigger_m": "8.5", "red_detour_interior_side": "0",
+        "red_detour_interior_offset_m": "1.65", "red_signal_height_m": "2.58",
     }
     declarations = [DeclareLaunchArgument(k, default_value=v) for k, v in defaults.items()]
     common = dict(use_sim_time=ParameterValue(LaunchConfiguration("use_sim_time"), value_type=bool))
@@ -22,10 +25,15 @@ def generate_launch_description():
                                ("image_topic", "info_topic", "image_kind", "body_frame")})
     semantic.update({k: ParameterValue(LaunchConfiguration(k), value_type=t) for k, t in
                      (("analysis_width", int), ("scan_near_m", float), ("scan_far_m", float),
-                      ("lane_width_m", float), ("orange_cone_candidates", bool), ("camera_info_is_static", bool))})
+                      ("lane_width_m", float), ("orange_cone_candidates", bool), ("camera_info_is_static", bool),
+                      ("red_signal_height_m", float))})
     plan = dict(common, **{k: ParameterValue(LaunchConfiguration(k), value_type=float)
                           for k in ("vehicle_width_m", "planning_origin_x_m", "lookahead_m", "clearance_m",
-                                    "length_weight", "curvature_weight", "line_clearance_m")})
+                                    "length_weight", "curvature_weight", "line_clearance_m",
+                                    "red_detour_trigger_m", "red_detour_interior_offset_m")})
+    plan.update({k: ParameterValue(LaunchConfiguration(k), value_type=t) for k, t in
+                 (("red_detour_enabled", bool), ("red_detour_interior_side", int),
+                  ("red_detour_odom_topic", str), ("red_detour_layout", str))})
     nodes = [Node(package="aiformula_frontend_demo", executable=name,
                   parameters=[options], output="screen")
              for name, options in (("semantic", semantic), ("opti_oa", plan))]
