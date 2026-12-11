@@ -1,0 +1,393 @@
+{
+  "scene": "Assets/Scenes/MotorControllerValidation.unity",
+  "frontend_profile": "data/neo_1120_1604/camera_profile.json",
+  "lya_stations_m": [
+    1.5,
+    2.5,
+    3.5
+  ],
+  "camera_topic": "/aiformula_sensing/zed_node/left_image/undistorted",
+  "max_command_age_s": 0.75,
+  "max_command_speed_m_s": 1.65,
+  "capture_hz": 15,
+  "no_progress_timeout_s": 25,
+  "trial_timeout_s": 180,
+  "max_route_error_m": 2.0,
+  "cone_prefab": "Assets/TrainingEnvironment/Prefabs/TrafficCone_75cm.prefab",
+  "scenarios": {
+    "audit_west_south": {
+      "spawn_world_xz": [
+        -10.55,
+        23.0
+      ],
+      "spawn_heading_xz": [
+        0.018152,
+        -0.999835
+      ],
+      "boundary_check": "wheel_surface",
+      "obstacles": [],
+      "red_detour_enabled": true,
+      "red_detour_layout": "center",
+      "red_detour_trigger_m": 17.8,
+      "red_signal": {
+        "prefab": "Assets/TrainingEnvironment/Prefabs/TrafficSignal_Red.prefab",
+        "world_xz": [
+          -7.997,
+          1.08
+        ],
+        "approach_xz": [
+          0.018152,
+          -0.999835
+        ],
+        "mute_legacy_panel": true
+      },
+      "red_detour_evaluation": {
+        "passes": [
+          {
+            "name": "west_entry",
+            "x": [
+              -5.5,
+              1.0
+            ],
+            "z": [
+              5.6,
+              12.65
+            ],
+            "heading_xz": [
+              1.0,
+              0.0
+            ]
+          },
+          {
+            "name": "central_west_south",
+            "x": [
+              12.0,
+              20.7
+            ],
+            "z": [
+              4.8,
+              12.65
+            ]
+          },
+          {
+            "name": "interior_vertical",
+            "x": [
+              13.4,
+              20.7
+            ],
+            "z": [
+              -13.0,
+              -6.0
+            ],
+            "heading_xz": [
+              0.0,
+              -1.0
+            ]
+          },
+          {
+            "name": "bottom_merge",
+            "x": [
+              22.0,
+              34.0
+            ],
+            "z": [
+              -32.0,
+              -20.0
+            ],
+            "heading_xz": [
+              0.93358,
+              -0.35837
+            ],
+            "min_dot": 0.977
+          }
+        ]
+      },
+      "red_center_hybrid": true
+    },
+    "audit_east_north": {
+      "spawn_world_xz": [
+        66.7,
+        -9.0
+      ],
+      "spawn_heading_xz": [
+        -0.018152,
+        0.999835
+      ],
+      "boundary_check": "wheel_surface",
+      "obstacles": [],
+      "red_detour_enabled": true,
+      "red_detour_layout": "center",
+      "red_detour_trigger_m": 17.8,
+      "red_signal": {
+        "prefab": "Assets/TrainingEnvironment/Prefabs/TrafficSignal_Red.prefab",
+        "world_xz": [
+          69.677,
+          18.152
+        ],
+        "approach_xz": [
+          -0.018152,
+          0.999835
+        ],
+        "mute_legacy_panel": true
+      },
+      "red_detour_evaluation": {
+        "passes": [
+          {
+            "name": "east_entry",
+            "x": [
+              54.0,
+              62.8
+            ],
+            "z": [
+              5.4,
+              14.5
+            ],
+            "heading_xz": [
+              -0.999835,
+              -0.018152
+            ]
+          },
+          {
+            "name": "east_t",
+            "x": [
+              37.2,
+              48.0
+            ],
+            "z": [
+              6.0,
+              16.0
+            ]
+          },
+          {
+            "name": "north_east_arm",
+            "x": [
+              38.1,
+              47.4
+            ],
+            "z": [
+              19.0,
+              32.0
+            ],
+            "heading_xz": [
+              -0.018152,
+              0.999835
+            ]
+          },
+          {
+            "name": "north_merge",
+            "x": [
+              24.0,
+              36.7
+            ],
+            "z": [
+              37.4,
+              46.0
+            ],
+            "heading_xz": [
+              -0.999835,
+              -0.018152
+            ],
+            "min_dot": 0.94
+          }
+        ]
+      },
+      "red_center_hybrid": true
+    },
+    "audit_north_east_west": {
+      "spawn_world_xz": [
+        54.15,
+        37.7
+      ],
+      "spawn_heading_xz": [
+        -0.999835,
+        -0.018152
+      ],
+      "boundary_check": "wheel_surface",
+      "obstacles": [],
+      "red_detour_enabled": true,
+      "red_detour_layout": "center",
+      "red_detour_trigger_m": 17.8,
+      "red_signal": {
+        "prefab": "Assets/TrainingEnvironment/Prefabs/TrafficSignal_Red.prefab",
+        "world_xz": [
+          35.684,
+          41.347
+        ],
+        "approach_xz": [
+          -0.999835,
+          -0.018152
+        ],
+        "mute_legacy_panel": true
+      },
+      "red_detour_evaluation": {
+        "passes": [
+          {
+            "name": "north_east_entry",
+            "x": [
+              38.4,
+              47.3
+            ],
+            "z": [
+              25.0,
+              34.8
+            ],
+            "heading_xz": [
+              0.018152,
+              -0.999835
+            ]
+          },
+          {
+            "name": "east_t",
+            "x": [
+              37.3,
+              47.5
+            ],
+            "z": [
+              6.0,
+              15.8
+            ]
+          },
+          {
+            "name": "crossbar_westbound",
+            "x": [
+              22.0,
+              35.5
+            ],
+            "z": [
+              5.7,
+              13.7
+            ],
+            "heading_xz": [
+              -0.999835,
+              -0.018152
+            ]
+          },
+          {
+            "name": "west_merge",
+            "x": [
+              -15.8,
+              -9.0
+            ],
+            "z": [
+              -9.0,
+              4.0
+            ],
+            "heading_xz": [
+              0.018152,
+              -0.999835
+            ],
+            "min_dot": 0.94
+          }
+        ]
+      },
+      "red_center_hybrid": true
+    },
+    "audit_south_east": {
+      "spawn_world_xz": [
+        4.5,
+        -14.88
+      ],
+      "spawn_heading_xz": [
+        0.936,
+        -0.352
+      ],
+      "boundary_check": "wheel_surface",
+      "obstacles": [],
+      "red_detour_enabled": true,
+      "red_detour_layout": "center",
+      "red_detour_trigger_m": 17.8,
+      "red_signal": {
+        "prefab": "Assets/TrainingEnvironment/Prefabs/TrafficSignal_Red.prefab",
+        "world_xz": [
+          26.48,
+          -22.72
+        ],
+        "approach_xz": [
+          0.94552,
+          -0.32557
+        ],
+        "mute_legacy_panel": true
+      },
+      "red_detour_evaluation": {
+        "passes": [
+          {
+            "name": "south_entry",
+            "x": [
+              13.2,
+              21.4
+            ],
+            "z": [
+              -14.5,
+              -6.0
+            ],
+            "heading_xz": [
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "central_south_east",
+            "x": [
+              12.3,
+              22.2
+            ],
+            "z": [
+              4.0,
+              15.5
+            ]
+          },
+          {
+            "name": "eastbound_crossbar",
+            "x": [
+              28.0,
+              39.0
+            ],
+            "z": [
+              5.8,
+              13.7
+            ],
+            "heading_xz": [
+              1.0,
+              0.0
+            ]
+          },
+          {
+            "name": "east_merge",
+            "x": [
+              64.4,
+              74.4
+            ],
+            "z": [
+              15.5,
+              29.0
+            ],
+            "heading_xz": [
+              0.0,
+              1.0
+            ],
+            "min_dot": 0.94
+          }
+        ]
+      },
+      "red_center_hybrid": true
+    }
+  },
+  "curvature_rate_weight": 0.15,
+  "path_switch_cost": 0.28,
+  "path_refresh_s": 0.6,
+  "line_direction_weight": 0.75,
+  "straight_command_speed_m_s": 2.0,
+  "solid_crossing_weight": 1.25,
+  "lane_keep_s": 0.85,
+  "max_strip_checks": 500,
+  "line_trend_weight": 2.2,
+  "detour_side_weight": 5.0,
+  "line_curvature_weight": 4.0,
+  "straight_lookahead_m": 6.9,
+  "red_keep_corridor": true,
+  "trace_red_candidates": true,
+  "red_corridor_revision": 2,
+  "red_track_exit": true,
+  "red_track_exit_connectivity": true,
+  "exit_audit_after_handoff_m": 3.0
+}

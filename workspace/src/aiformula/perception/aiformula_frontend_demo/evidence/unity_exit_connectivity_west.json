@@ -1,0 +1,59 @@
+{
+  "complete": true,
+  "reason": "Verified interior crossing, handoff and downstream travel",
+  "scenario": "audit_west_south",
+  "progress_m": 77.31154,
+  "reference_length_m": 279.351,
+  "max_error_m": 26.5895138,
+  "sim_seconds": 73.05849,
+  "play_wall_seconds": 73.3489525,
+  "requested_camera_hz": 15,
+  "drive_mode": "direct_wheel_rpm",
+  "boundary_check": "wheel_surface",
+  "final_wheels_on_pavement": true,
+  "processed_frames": 447,
+  "supported_frames": 439,
+  "longest_missing_run": 2,
+  "cone_contact": false,
+  "cone_count": 0,
+  "cones_cleared": 0,
+  "red_detour_evaluation": {
+    "layout": "center",
+    "passed_s": {
+      "west_entry": 16.3285484,
+      "central_west_south": 33.0483971,
+      "interior_vertical": 49.0983543,
+      "bottom_merge": 70.54839
+    },
+    "next_checkpoint": null,
+    "complete": true
+  },
+  "center_planner_handoff": true,
+  "exit_handoff_evaluation": {
+    "handoff_s": 71.35833,
+    "handoff_frame": 438,
+    "handoff_position": [
+      25.65241,
+      -0.05000019,
+      -27.388052
+    ],
+    "handoff_forward": [
+      0.8753587,
+      0.00147653907,
+      -0.483471662
+    ],
+    "checkpoints_at_handoff": 4,
+    "final_checkpoint_s": 70.54839,
+    "handoff_before_final_checkpoint": false,
+    "premature_or_wrong_heading": false,
+    "downstream_heading": [
+      0.9335796,
+      0.0,
+      -0.3583699
+    ],
+    "required_advance_m": 3.0,
+    "best_advance_m": 3.00400019,
+    "best_fresh_ordinary_frames": 9,
+    "verified": true
+  }
+}

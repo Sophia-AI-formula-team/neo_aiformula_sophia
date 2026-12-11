@@ -30,7 +30,8 @@ class SemanticNode(Node):
             near=self.declare_parameter("scan_near_m", 2.).value,
             far=self.declare_parameter("scan_far_m", 16.).value,
             lane_width=self.declare_parameter("lane_width_m", 3.35).value,
-            cone_candidates=self.declare_parameter("orange_cone_candidates", False).value)
+            cone_candidates=self.declare_parameter("orange_cone_candidates", False).value,
+            red_signal_height_m=self.declare_parameter("red_signal_height_m", 2.58).value)
         self.get_logger().info("Camera semantics uses OpenCV rules")
         self.buffer = Buffer()
         self.listener = TransformListener(self.buffer, self)

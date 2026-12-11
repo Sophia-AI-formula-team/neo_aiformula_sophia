@@ -44,3 +44,13 @@ ros2 run aiformula_frontend_demo geometric_hash --ros-args -p odom_topic:=/odom 
 
 - 继续验证复杂分岔、移动障碍和更高速度下的路径连续性。
 - 补充红灯触发、借道通行和回归主路的逻辑，并进行闭环复测。
+
+## Unity red-signal bypass baseline
+
+The selected profile is A2 with connected-pavement exit validation, saved as [crossing_exit_connectivity.json](evidence/crossing_exit_connectivity.json). It uses the camera rules, the original vehicle-width settings, and the simulator's 1.65 m/s base and 2.0 m/s straight speed caps.
+
+- The archived East run passed all four checkpoints and continued 3.019 m under ordinary planning after the correct North outlet handoff. [Result](evidence/unity_exit_connectivity_east.json)
+- The archived West run passed all four checkpoints and verified its South outlet handoff and at least 3 m of ordinary travel. [Result](evidence/unity_exit_connectivity_west.json)
+- The archived North-East and South trials of this profile did not complete. The saved profile leaves recovery, semantic outlet ranking, rolling corridor and independent direction experiments disabled. Each archived East and West result is a single run.
+
+The evidence is from the local Unity harness. The current shared frontend source and historical trial profile are included here. Hardware validation remains pending.
