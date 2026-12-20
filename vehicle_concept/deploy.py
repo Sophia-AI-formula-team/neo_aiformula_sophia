@@ -115,7 +115,7 @@ def shortcuts(w):
                 'if ./Concept "$@" >> "$log" 2>&1; then exit 0; else rc=$?; fi\n'
                 'if command -v zenity >/dev/null; then zenity --error --text="Concept 启动失败，详见 $log" || :;fi\n'
                 'exit "$rc"\n').encode()}
-    icon=('[Desktop Entry]\nType=Application\nName=Concept 2.19.1\nComment=Concept / LYA\nExec="'+str(command)+'"\n'
+    icon=('[Desktop Entry]\nType=Application\nName=Concept 2.19.2\nComment=Concept / LYA\nExec="'+str(command)+'"\n'
           'Icon=applications-engineering\nTerminal=false\nCategories=Science;\n').encode()
     for d in {menu,desktop,*[f for f in (HOME/'Desktop',hidden) if f.is_dir()]}:
         if d!=HOME:
@@ -245,7 +245,7 @@ def main():
         return
     if a.action=='audit':
         require(w==Path('/home/conceptws') and a.base==Path('/home/workspace'),'仅核验实装路径')
-        require((w/'.prepared2191').read_text().strip()==sha(w/'SHA256SUMS')==sha(SRC/'SHA256SUMS')
+        require((w/'.prepared2192').read_text().strip()==sha(w/'SHA256SUMS')==sha(SRC/'SHA256SUMS')
                 and (w/'.field-underlay').read_text().strip()=='/home/workspace/install/setup.bash','版本或底层不一致')
         idle()
         audit(w)
@@ -262,11 +262,11 @@ def main():
         os.environ['NEO_SETUP']=str(setup)
         if a.action=='finish':
             require(w.is_dir() and w.stat().st_uid==os.getuid(),'目标所有者不正确')
-            require((w/'.prepared2191').read_text().strip()==sha(SRC/'SHA256SUMS')==sha(w/'SHA256SUMS')
+            require((w/'.prepared2192').read_text().strip()==sha(SRC/'SHA256SUMS')==sha(w/'SHA256SUMS')
                     and (w/'.field-underlay').read_text().strip()==str(setup),'请先在干净目录执行 install')
             checked_install(w,False)
             retire(w,old,entries,a.archive)
-            print('切换成功。Concept 2.19.1 现为唯一入口。未启动车辆。')
+            print('切换成功。Concept 2.19.2 现为唯一入口。未启动车辆。')
             return
         if w.exists():
             require(w.is_dir() and w.stat().st_uid==os.getuid() and not any(w.iterdir()),'目标必须是当前用户拥有的全新空目录。保留已有工作，请先按 DEPLOY.md 核对。')
@@ -278,7 +278,7 @@ def main():
         migrate_venv(w/'.venv',next((HOME/n/'venv' for n in ('concept_1121_ws','concept_1120_v6278_ws','concept_v6275_ws') if (HOME/n/'venv').is_dir()),None))
         subprocess.run(['bash','build.sh'],cwd=w,check=True)
         checked_install(w,a.action=='software')
-        if a.action=='install':(w/'.prepared2191').write_text(sha(SRC/'SHA256SUMS'))
+        if a.action=='install':(w/'.prepared2192').write_text(sha(SRC/'SHA256SUMS'))
         print('构建检查通过，尚未清退旧版。' if a.action=='install' else '仅软件验证，拒绝 finish。')
 if __name__=='__main__':
     try:main()

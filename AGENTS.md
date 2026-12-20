@@ -1,6 +1,6 @@
 # Concept 车端部署
 
-本分支部署 Concept Field 2.19.1。先读 [交接](vehicle_concept/AGENTS.md) 和 [部署](vehicle_concept/DEPLOY.md)。内含权重，独立工作区 /home/conceptws，保留 /home/workspace 和 init。旧 checks 只作历史证据。实车动作须由现场人员授权。
+本分支部署 Concept Field 2.19.2。先读 [交接](vehicle_concept/AGENTS.md) 和 [部署](vehicle_concept/DEPLOY.md)。内含权重，独立工作区 /home/conceptws，保留 /home/workspace 和 init。旧 checks 只作历史证据。实车动作须由现场人员授权。
 
 # User-authorized experiment import (2026-11-04)
 

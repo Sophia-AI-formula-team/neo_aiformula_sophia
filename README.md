@@ -1,6 +1,6 @@
 # Sophia AI Formula ROS 2 Snapshot
 
-## Concept Field 2.19.1 vehicle deployment
+## Concept Field 2.19.2 vehicle deployment
 
 Open the deployment guide and operator handoff in vehicle_concept. The package includes D19R and the control models. Use a separate /home/conceptws beside /home/workspace. Previous vehicle tests remain in checks for reference only. [Deployment](vehicle_concept/DEPLOY.md) · [Operator handoff](vehicle_concept/AGENTS.md)
 

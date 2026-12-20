@@ -1,16 +1,59 @@
 """依靠已走过的自建图分段，按本场实际耗时和剩余控制空间更新。"""
+import math
 import numpy as np
+
+
+class SegmentClock:
+    """同一帧只计一次。输入为相机采集秒数、车在自建图上的位置。"""
+    def __init__(self, bins):
+        self.seconds = np.zeros(bins)
+        self.last = None
+
+    def advance(self, tick, position):
+        # position 以分段为单位，例如 2.25 表示刚走完第三段的四分之一。
+        n = len(self.seconds)
+        if not (math.isfinite(tick) and 0 <= position < n):
+            return False, None
+        if self.last is None:
+            self.last = tick, position
+            return True, None
+        start, previous = self.last
+        if tick <= start:
+            return False, None
+        self.last = tick, position
+        dt = tick - start
+        crossed = previous > .8*n and position < .2*n
+        end = position + n if crossed else position
+        if end <= previous:
+            # 停车或定位轻微回跳也消耗时间，不作一次过线。
+            self.seconds[int(previous)] += dt
+            return True, None
+
+        # 跨段时按相邻画面间的行程分摊时间。越过起点后的部分属于下一圈。
+        completed = None
+        for i in range(int(previous), int(end)+1):
+            if i == n:
+                completed = self.seconds
+                self.seconds = np.zeros(n)
+            length = min(end, i+1) - max(previous, i)
+            self.seconds[i % n] += dt * length / (end - previous)
+        return True, completed
+
+
 class Progress:
  def __init__(self,m,ref):
-  self.m=m;ref=m.response.command_cap*m.response.gain[0]/m.response.base[0];self.ref=ref;self.cap=ref;self.phase=0.;self.turns=0
+  self.m=m;ref=m.response.command_cap*m.response.gain[0]/m.response.base[0];self.ref=ref;self.cap=ref;self.turns=0
   self.bins=max(10,round(m.length/14.));self.budget=np.full(self.bins,ref)
+  self.clock=SegmentClock(self.bins)
+  # 首圈闭合时记录的采集时刻。后台求解期间已经走过的时间仍归入下一圈。
+  if getattr(m,'submitted',None) is not None:self.clock.advance(m.submitted,0.)
   self.history=[];self.data=[];self.audit={};self.best=np.full(self.bins,np.inf);self.good=self.budget.copy()
- def revise(self):
+ def revise(self,seconds):
   a=np.array(self.data);self.data=[]
-  times=[];why=[]
+  times=seconds.tolist();why=[]
   for j in range(self.bins):
-   rows=a[a[:,0]==j];dt=len(rows)*.1;times.append(dt)
-   if len(rows)<10:why.append('missing');continue
+   rows=a[a[:,0]==j];dt=times[j]
+   if not len(rows) or dt<1.:why.append('missing');continue
    margin,depth,trust=np.percentile(rows[:,1:4],25,axis=0)
    unseen=rows[:,4].mean()
    # 进度快慢只在没有障碍或失去定位时比较。预测车辆在一个响应时间内能抹掉多大余量。
@@ -28,17 +71,26 @@ class Progress:
  def before(self):
   m=self.m
   if m.map is None:return
-  # 只在自建图同一截面绕行一圈后更新，不用裁判进度。
-  if m.phase<.2*m.length and self.phase>.8*m.length and len(self.data)>self.bins*8:
-   self.turns+=1;self.revise()
-  self.phase=m.phase
-  ix=self.phase*self.bins/m.length
+  ix=m.phase*self.bins/m.length
   self.cap=float(np.interp(ix,np.arange(self.bins)+.5,self.budget,period=self.bins))
   m.response.reference=self.cap
  def after(self,d):
   m=self.m
-  if m.map is None:return
+  if m.map is None:return False
   a=d.report or {};p=d.path
-  j=int(self.bins*m.phase/m.length)%self.bins
+  position=(self.bins*m.phase/m.length)%self.bins
+  fresh,seconds=self.clock.advance(m.tick,position)
+  if not fresh:return False
+  if seconds is not None:
+   # 原 10 Hz 下每段平均 8 帧的最短观察量，以秒计。丢弃不完整的短圈。
+   if self.data and seconds.sum()>self.bins*.8:
+    self.turns+=1;self.revise(seconds)
+   else:
+    self.data=[]
+    self.discard()
+  j=int(position)
   self.data.append([j,a.get('margin_m',0.),p.x[-1] if p is not None else 0.,m.audit.get('alpha',0.),float(a.get('avoid',False)or d.reason!='ok')])
   self.audit=dict(bin=j,round=self.turns,ref=self.cap,last=self.history[-1]if self.history and len(self.data)==1 else None)
+  return True
+ def discard(self):
+  pass

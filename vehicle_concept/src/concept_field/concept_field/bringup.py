@@ -147,7 +147,7 @@ def build(context):
     calib=arg('calibration') or config('honda.json')
     if not Path(calib).is_file():
         raise FileNotFoundError(calib)
-    actions=[LogInfo(msg='Concept Field 2.19.1 / '+profile+' / '+mode+' / output initially OFF'),
+    actions=[LogInfo(msg='Concept Field 2.19.2 / '+profile+' / '+mode+' / output initially OFF'),
              SetParameter(name='use_sim_time',value=False)]
     if not context.environment.get('FASTRTPS_DEFAULT_PROFILES_FILE'):
         actions.append(SetEnvironmentVariable('FASTRTPS_DEFAULT_PROFILES_FILE',config('vehicle-fastdds.xml')))

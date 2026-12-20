@@ -10,4 +10,5 @@ source install/local_setup.bash
 python3 -B tools/import_check.py
 python3 -B tools/preflight.py
 python3 -B tools/test_gap.py
+python3 -B tools/test_segment_time.py
 if [[ -f SHA256SUMS ]];then sha256sum SHA256SUMS | cut -d ' ' -f1 >install/.field-version;fi

@@ -211,7 +211,7 @@ class Driver(Node):
             d.report['ground_review']=self.controller.objects.review
             d.report['lateral_motion']=[[o.x,o.y,o.vy,o.age,o.hits] for o in d.seen]
         from .fast27 import NATIVE
-        audit=dict(geometry_backend='native' if NATIVE else 'numpy',link='inline' if self.inline else 'dds',vision=__import__('os').environ.get('CONCEPT_VISION','B14'),version='2.19.1',controller=self.settings.controller,profile=self.profile,seq=self.count,capture_ns=ns,issued_ns=issued,
+        audit=dict(geometry_backend='native' if NATIVE else 'numpy',link='inline' if self.inline else 'dds',vision=__import__('os').environ.get('CONCEPT_VISION','B14'),version='2.19.2',controller=self.settings.controller,profile=self.profile,seq=self.count,capture_ns=ns,issued_ns=issued,
                    config_id=self.config_id,settings=json.loads(self.settings.encode()),
                    stop_evidence=d.stop_evidence() if not d.speed else None,
                    image_frame=frame_id,geometry=profile,reason=d.reason,requested=[d.speed,d.yaw],

@@ -10,6 +10,7 @@ export PYTHONPATH="$PWD:$PYTHONPATH" CONCEPT_VISION=D19R
 python3 -B tools/import_check.py
 if [[ "$1" == --software ]];then python3 -B tools/preflight.py;else python3 -B tools/preflight.py --before-launch;fi
 python3 -B tools/test_gap.py
+python3 -B tools/test_segment_time.py
 python3 -B - <<'PY'
 import numpy as np, torch, time
 from YOLOP_D.concept25 import FastPredictor

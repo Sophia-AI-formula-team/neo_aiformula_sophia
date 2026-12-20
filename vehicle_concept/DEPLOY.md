@@ -1,14 +1,16 @@
-# Concept Field 2.19.1 ｜ 12 月 21 日现场交接
+# Concept Field 2.19.2 ｜ 12 月 21 日现场交接
 
 本包是候选版。已做本机软件测试，需在 Jetson 上确认传感器、相机时延和电机响应。安装、核验都不启动驱动，动车由现场负责人决定。
 
+2.19.2 只修正跨圈分段计时。用相机采集时间差累计实际秒数，跨段按两帧间的行程分摊。停车等待计入用时，重复帧不计。首圈闭合后的后台计算时间归下一圈。随包的 VALIDATION.md 为 2.19.1 历史回放，不能当作新版实车结果。构建和核验会执行 tools/test_segment_time.py。
+
 ## 代码位置
 
-团队仓库 https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia 的 feat/concept-v626-live 分支。进 vehicle_concept，不在仓库根目录构建。离线包解压后进入同名目录。确认版本为 2.19.1，11 月的安装器、快捷方式与启动菜单不适用。不要执行历史 checks 下的脚本。
+团队仓库 https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia 的 feat/concept-v626-live 分支。进 vehicle_concept，不在仓库根目录构建。离线包解压后进入同名目录。确认版本为 2.19.2，11 月的安装器、快捷方式与启动菜单不适用。不要执行历史 checks 下的脚本。
 
 ~~~bash
-git clone --depth 1 --filter=blob:none --sparse -b feat/concept-v626-live https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia.git neo-concept-2191
-cd neo-concept-2191
+git clone --depth 1 --filter=blob:none --sparse -b feat/concept-v626-live https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia.git neo-concept-2192
+cd neo-concept-2192
 git sparse-checkout set vehicle_concept
 git rev-parse HEAD
 cd vehicle_concept

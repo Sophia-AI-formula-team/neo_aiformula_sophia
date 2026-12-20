@@ -24,7 +24,7 @@ def first(response,turns,measures,a,r,arc,observed):
  m.build(a,r)
  if m.map is None:return dict(fault=m.fault)
  return dict(grid=m.grid,length=m.length,map=m.map,phase=m.phase,s0=m.s0,s_at=m.s_at,cost=1000*(time.perf_counter()-t))
-def revise(old,L,obs,perf,profile,bank,observed):
+def revise(old,L,obs,perf,profile,bank,observed,spent):
  # 第二圈起重测截面。区分一拍内的重复像素和不同时刻的独立视点。
  tic=time.perf_counter();m=copy.deepcopy(old);n=len(m['line']);ds=L/n
  W=m['widths'].copy();Q=m['quality'].copy();valid=m['paired'].copy()
@@ -65,7 +65,7 @@ def revise(old,L,obs,perf,profile,bank,observed):
  m.update(center=center,front=front,normal=side,quality=Q,widths=W,common=W.min(1),paired=paired,gaps=gaps)
  # 在自建图上累计每段用时，用下一段一并评估出口。只把可比较的干净通过加入最佳经验。
  p=np.asarray(perf,float);M=len(bank['time']);bins=L/M
- best=np.array(bank['time']);bestline=np.array(bank['line']);spent=np.zeros(M);clean=np.zeros(M,bool)
+ best=np.array(bank['time']);bestline=np.array(bank['line']);clean=np.zeros(M,bool)
  actual=np.full(n,np.nan); depth=np.full(n,np.inf)
  for j in range(n):
   rows=p[(p[:,0]==j)&(p[:,4]>0)]
@@ -74,8 +74,8 @@ def revise(old,L,obs,perf,profile,bank,observed):
   if len(rows)>=2:depth[j]=np.quantile(rows[:,5],.10)
  for j in range(M):
   rows=p[p[:,1]==j]
-  spent[j]=rows[:,6].sum()
-  clean[j]=len(rows)>bins/4*.5/.1 and np.mean(rows[:,3])<.08 and np.mean(rows[:,4])>.55
+  # 用同一段实测秒数判断观察时间，保留原有绕行和定位筛选。
+  clean[j]=len(rows)>0 and spent[j]>bins/4*.5 and np.mean(rows[:,3])<.08 and np.mean(rows[:,4])>.55
  scores=spent+np.roll(spent,-1)
  use=clean&np.roll(clean,-1)&(scores<best)
  best[use]=scores[use]
@@ -157,23 +157,29 @@ class Survey(TimedSurvey):
     lateral=(self.xy+c*direction(self.yaw+math.pi/2)-m['center'][j])@m['normal'][j]
     w=np.array(adj['width']);unc=adj['radius']+.12*np.array(adj['edge_age'])
     self.obs.append((j,self.arc,lateral,*(w-unc-BODY_W),h['tangent_error'],max(0,1-max(unc)/w.mean()),offset,self.phase))
-  dt=self.tick-getattr(self,'last_obs',self.tick-.1);self.last_obs=self.tick
-  self.perf.append((j,s,offset,float(avoid),float(ok and not avoid),v.get('depth',0.)if not avoid else 0.,dt))
- def update(self):
+  self.perf.append((j,s,offset,float(avoid),float(ok and not avoid),v.get('depth',0.)if not avoid else 0.))
+ def clear_lap(self):
+  self.tape=self.tape[-1:]
+  self.marks=[];self.obs=[];self.perf=[]
+ def update(self,seconds,end):
   if self.pending is None and self.obs and self.perf:
    # 使用刚完成一圈的本车时钟，停下等待的时间也算在内。
    item=finish(self.tape,self.length,len(self.grid),self.tape[0][0],self.tick,self.tape[0][1])
    if item is not None:
-    item.update(id='run'+str(self.version+1),command=self.plan['line'].copy())
+    # 保留实际采样的轨迹。比较历史圈速时使用插值过线时刻，消除最后一帧的偏差。
+    duration=float(seconds.sum())
+    item.update(id='run'+str(self.version+1),command=self.plan['line'].copy(),
+                start=end-duration,end=end,seconds=duration)
     self.bank['records'].append(item)
-   self.tape=self.tape[-1:]
-   self.pending=_pool.submit(revise,self.map,self.length,self.obs,self.perf,dict(self.response.info(),usable=measure(self.response)),self.bank,list(self.marks))
-   self.marks=[]
-   self.obs=[];self.perf=[]
+   self.pending=_pool.submit(revise,self.map,self.length,self.obs,self.perf,dict(self.response.info(),usable=measure(self.response)),self.bank,list(self.marks),seconds)
+  # 后台忙时也要分圈，避免把两圈的观测和一圈的秒数混用。
+  self.clear_lap()
 class Pace(Progress):
- def revise(self):
-  super().revise()
-  self.m.update()
+ def discard(self):
+  self.m.clear_lap()
+ def revise(self,seconds):
+  super().revise(seconds)
+  self.m.update(seconds,self.m.tick-float(self.clock.seconds.sum()))
  def before(self):
   super().before()
   if self.m.version>=1:
@@ -186,4 +192,4 @@ class Pace(Progress):
    self.cap+=trust*min(0.,float(goal.min())/m.response.base[0]-self.cap)
    self.m.response.reference=self.cap
  def after(self,d):
-  super().after(d);self.m.record(d)
+  if super().after(d):self.m.record(d)

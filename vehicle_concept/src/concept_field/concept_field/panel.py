@@ -133,7 +133,7 @@ class FieldPanel(W.QWidget):
         self.timer.start(8)
 
     def design(self):
-        self.setWindowTitle('Concept   /   2.19.1     '+self.profile+'   '+PROFILES[self.profile])
+        self.setWindowTitle('Concept   /   2.19.2     '+self.profile+'   '+PROFILES[self.profile])
         self.setMinimumSize(900,520)
         bounds=W.QApplication.primaryScreen().availableGeometry()
         self.resize(min(1180,bounds.width()),min(680,bounds.height()-32))
@@ -153,7 +153,7 @@ class FieldPanel(W.QWidget):
         root.setContentsMargins(14,10,14,12)
         root.setSpacing(9)
         top=row(9)
-        top.addWidget(label('CONCEPT   2.19.1',18,MINT,True))
+        top.addWidget(label('CONCEPT   2.19.2',18,MINT,True))
         self.phase=label('',14,MUTED,True)
         top.addWidget(self.phase)
         top.addStretch()

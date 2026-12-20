@@ -2,7 +2,7 @@
 # One kit, one operator, one control source. Extraction and checks never start drivers.
 set -eo pipefail
 root="$(cd "$(dirname "$0")" && pwd -P)"
-[[ "$1" =~ ^(shadow|live)$ && "$2" == C && $# == 3 && -n "$FIELD_SETTINGS" ]] || { echo '请从 Concept 2.19.1 设置窗口启动';exit 2; }
+[[ "$1" =~ ^(shadow|live)$ && "$2" == C && $# == 3 && -n "$FIELD_SETTINGS" ]] || { echo '请从 Concept 2.19.2 设置窗口启动';exit 2; }
 cd "$root"
 if [[ ! -f install/local_setup.bash ]]; then echo '先执行 bash build.sh';exit 2;fi
 if [[ ! -f SHA256SUMS || ! -f install/.field-version ]]; then echo '请用完整交付包重新解包和构建';exit 2;fi
