@@ -3,12 +3,17 @@ import math
 
 ZERO = (0.0, 0.0)
 ZERO_FRAME = bytes(8)
-COMMAND_TIMEOUT = .5
+COMMAND_TIMEOUT = .25
+# 只允许短缺帧后重新接收指令，不延长旧指令的有效期。
+RECOVERY_TIMEOUT = 2 * COMMAND_TIMEOUT
+AUTO_CAPTURE_HOLD_TIMEOUT = .30
+ACCEPT_IMAGE_TIMEOUT = .26
 CAN_TIMEOUT = .1
 
 
 class Gate:
     def __init__(self):
+        self.recover_gap = False
         self.enabled = False
         self.estop = False
         self.manual_held = False
@@ -17,6 +22,9 @@ class Gate:
         self.joy_stamp = -1
         self.auto_at = -math.inf
         self.auto_stamp = -1
+        self.plan_speed = 0.
+        self.last_wheel_ns = -1
+        self.tracking_deadline = math.inf
         self.resume_stamp = math.inf
         self.manual = self.auto = ZERO
         self.reason = 'startup'
@@ -38,6 +46,8 @@ class Gate:
 
     def pause(self, stamp, reason):
         self.paused = True
+        self.plan_speed = 0.
+        self.tracking_deadline = math.inf
         self.auto_at = -math.inf
         self.resume_stamp = math.inf
         self.barrier(stamp, reason)
@@ -73,32 +83,72 @@ class Gate:
         return True
 
     def auto_is_fresh(self, stamp, now):
-        return (0 <= now-self.auto_at <= COMMAND_TIMEOUT
-                and 0 <= stamp-self.auto_stamp <= COMMAND_TIMEOUT)
+        return (self.reason != "waiting_fresh_auto" and 0 <= now-self.auto_at <= COMMAND_TIMEOUT
+                and 0 <= stamp-self.auto_stamp <= AUTO_CAPTURE_HOLD_TIMEOUT)
+
+    def wait_for_image(self, stamp):
+        # 不更新最后有效命令的双时钟。清空跟踪修正，恢复前仍须确认零帧。
+        self.auto = ZERO
+        self.plan_speed = 0.
+        self.tracking_deadline = math.inf
+        if self.sent != ZERO:
+            self.barrier(stamp, 'waiting_fresh_auto')
+        self.reason = 'waiting_fresh_auto'
 
     def check_auto_time(self, stamp, now):
-        if self.auto_at == -math.inf or self.auto_is_fresh(stamp, now):
+        if self.auto_at == -math.inf:
             return
-        age = stamp-self.auto_stamp
-        if (0 <= now-self.auto_at <= COMMAND_TIMEOUT
-                and age > COMMAND_TIMEOUT):
-            if self.reason != 'waiting_fresh_auto':
-                self.barrier(stamp, 'waiting_fresh_auto')
-        else:
+        capture_age = stamp - self.auto_stamp
+        receipt_age = now - self.auto_at
+        deadline = RECOVERY_TIMEOUT if self.recover_gap else COMMAND_TIMEOUT
+        if not 0 <= receipt_age <= deadline or not capture_age >= 0:
             self.pause(stamp, 'auto_timeout')
+        elif capture_age > AUTO_CAPTURE_HOLD_TIMEOUT or receipt_age > COMMAND_TIMEOUT:
+            if self.recover_gap:
+                self.wait_for_image(stamp)
+            else:
+                self.pause(stamp, 'image_timeout')
 
     def command(self, value, source, stamp, now):
         if self.paused or self.estop or not self.enabled or self.manual_held:
-            return
+            return 'inactive'
         # Enforce deadlines even if a new callback runs before the watchdog tick.
         self.check_auto_time(stamp, now)
         if self.paused:
-            return
-        if (source <= max(self.resume_stamp, self.auto_stamp) or
-                not 0 <= stamp-source <= COMMAND_TIMEOUT or not all(map(math.isfinite, value))):
-            return
+            return 'timed_out'
+        if source <= max(self.resume_stamp, self.auto_stamp):
+            return 'before_resume_or_duplicate'
+        if self.recover_gap and math.isfinite(source) and stamp-source > ACCEPT_IMAGE_TIMEOUT:
+            self.wait_for_image(stamp)
+            return 'expired_image'
+        if not 0 <= stamp-source <= ACCEPT_IMAGE_TIMEOUT:
+            return 'expired_or_future'
+        if not all(map(math.isfinite, value)):
+            return 'nonfinite'
         self.auto, self.auto_stamp, self.auto_at = value, source, now
+        self.plan_speed = value[0]
+        self.tracking_deadline = math.inf
         self.reason = 'auto_command_received'
+        return 'accepted'
+
+    def correction(self, value, plan_stamp, wheel_ns, gyro_ns, stamp, now):
+        """A fresh wheel/IMU correction never renews the camera watchdog."""
+        if (self.paused or self.estop or not self.enabled or self.manual_held or not self.ready
+                or self.reason != 'auto_command_received' or now-self.joy_at > COMMAND_TIMEOUT):
+            return 'inactive'
+        if plan_stamp != self.auto_stamp or not self.auto_is_fresh(stamp, now):
+            return 'superseded_or_expired_plan'
+        wheel, gyro = wheel_ns / 1e9, gyro_ns / 1e9
+        if (not self.auto_stamp < wheel <= stamp or not 0 < gyro <= wheel
+                or stamp-gyro > .15 or wheel_ns <= self.last_wheel_ns or stamp >= self.tracking_deadline):
+            return 'stale_or_reused_feedback'
+        if not all(map(math.isfinite,value)) or not 0 < value[0] <= self.plan_speed:
+            return 'outside_forward_plan'
+        self.auto = value
+        self.last_wheel_ns = wheel_ns
+        # The correction's rollout covers this hold and a subsequent stop.
+        self.tracking_deadline = min(self.auto_stamp+COMMAND_TIMEOUT, wheel+.20)
+        return 'accepted'
 
     def demand(self, stamp, now):
         if not self.enabled or self.estop:
@@ -114,6 +164,10 @@ class Gate:
             return ZERO
         self.check_auto_time(stamp, now)
         if self.paused or self.reason == 'waiting_fresh_auto':
+            return ZERO
+        if stamp >= self.tracking_deadline:
+            self.auto = ZERO
+            self.plan_speed = 0.
             return ZERO
         return self.auto
 

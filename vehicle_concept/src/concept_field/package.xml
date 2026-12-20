@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>concept_field</name>
+  <version>2.7.7</version>
+  <description>Isolated low-speed field evaluation</description>
+  <maintainer email="maintainers@example.invalid">Sophia AI Formula</maintainer>
+  <license>AGPL-3.0-only</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>can_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-pyqt5</exec_depend>
+  <exec_depend>tf2_geometry_msgs</exec_depend>
+  <exec_depend>tf_transformations</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>lifecycle_msgs</exec_depend>
+  <exec_depend>common_python</exec_depend>
+  <exec_depend>vehicle</exec_depend>
+  <exec_depend>joy</exec_depend>
+  <exec_depend>vectornav</exec_depend>
+  <exec_depend>ros2_socketcan</exec_depend>
+  <exec_depend>zed_wrapper</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>joint_state_publisher</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>concept_yolop</exec_depend>
+  <exec_depend>concept_vehicle_state</exec_depend>
+  <exec_depend>concept_control_gate</exec_depend>
+  <exec_depend>motor_controller</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

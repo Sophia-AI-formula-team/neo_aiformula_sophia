@@ -73,3 +73,21 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+PROFILES={'B14':(FILENAME,SHA256),'P16':('B1-P16.pth','a7dca3bdbbaedfff1771aa9c16b19d751e1aeea73a148e8d563ab491f80b7228'),
+          'P17':('B1-P17.pth','f1ea8aefbcdd555b835b1bd4ae6326886f21651687070386ff182525034c7c19')}
+
+def selected(folder):
+    key=os.environ.get('CONCEPT_VISION','B14')
+    if key not in PROFILES:raise ValueError('Unknown vision profile')
+    return Path(folder)/PROFILES[key][0]
+
+def verify_profile(stream):
+    key=os.environ.get('CONCEPT_VISION','B14')
+    if key not in PROFILES:raise ValueError('Unknown vision profile')
+    name,h=PROFILES[key]
+    if Path(stream.name).name!=name or hashlib.sha256(stream.read()).hexdigest()!=h:
+        raise ValueError('Incorrect vision checkpoint for '+key)
+    stream.seek(0)
+    return key

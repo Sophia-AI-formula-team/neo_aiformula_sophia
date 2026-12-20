@@ -1,3 +1,8 @@
-# Native extensions are rebuilt for the target Python and CPU.
-/src/*/build/
-/src/*/*/*.cpython-*.so
+/build/
+/install/
+/log/
+/.venv/
+/.prepared2191
+/.field-underlay
+__pycache__/
+*.pyc

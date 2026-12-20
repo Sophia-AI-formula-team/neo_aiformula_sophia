@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# One kit, one operator, one control source. Extraction and checks never start drivers.
+set -eo pipefail
+root="$(cd "$(dirname "$0")" && pwd -P)"
+[[ "$1" =~ ^(shadow|live)$ && "$2" == C && $# == 3 && -n "$FIELD_SETTINGS" ]] || { echo '请从 Concept 2.19.1 设置窗口启动';exit 2; }
+cd "$root"
+if [[ ! -f install/local_setup.bash ]]; then echo '先执行 bash build.sh';exit 2;fi
+if [[ ! -f SHA256SUMS || ! -f install/.field-version ]]; then echo '请用完整交付包重新解包和构建';exit 2;fi
+sha256sum --quiet -c SHA256SUMS
+sha256sum --quiet -c MODELS.sha256
+[[ "$(cat install/.field-version)" == "$(sha256sum SHA256SUMS | cut -d ' ' -f1)" ]] || {
+  echo '源码和工作区构建版本不符，请重新解包和构建';exit 2; }
+source ./base.sh
+source install/local_setup.bash
+export PYTHONPATH="$root:$PYTHONPATH"
+profile="$2"
+target=1.0
+if [[ $# == 3 ]]; then target="$3"; fi
+[[ "$target" =~ ^[0-5](\.[0-9]{1,2})?$ ]] || { echo "Invalid speed setting";exit 2; }
+python3 -B -c 'import sys;from concept_field.control import speed_limit; speed_limit(sys.argv[1],float(sys.argv[2]))' "$profile" "$target"
+logroot="$HOME/concept-field"
+mkdir -p "$logroot/logs" "$logroot/bags" "$logroot/terminals"
+exec 9>"$logroot/field.lock"
+flock -n 9 || { echo '已有一次 Field 启动占用本机。先在原面板关闭输出并正常退出。';exit 2; }
+export FIELD_LOG_DIR="$logroot/logs" CONCEPT_BAG_DIR="$logroot/bags"
+unset FIELD_LIVE_REQUEST CONCEPT_REPLAY_CAN_TRACE FIELD_BENCH_SCREEN
+python3 -B tools/import_check.py "$profile"
+extra=()
+if [[ "$1" == live ]]; then
+    python3 -B tools/preflight.py --before-launch
+    [[ "${CONCEPT_LAUNCH_UI:-}" == 1 && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || exit 2
+    # 只进入实时界面。输出初始关闭，仍需操作员在窗口开启，再点击启动自动。
+    export FIELD_LIVE_REQUEST=operator
+    mode=vehicle
+    extra=(authority:=cleared)
+else
+    python3 -B tools/preflight.py --before-launch --observer
+    mode=shadow
+fi
+weights="$(python3 -B -c 'from concept_yolop.node import default_path; print(default_path())')"
+console="$logroot/terminals/$(date +%Y%m%d-%H%M%S)-$profile-$mode-$$.log"
+echo "本场终端日志 $console"
+# Process substitution keeps ros2 launch in the foreground; no pipeline swallowing its exit status.
+exec ros2 launch concept_field field.launch.py "profile:=$profile" "mode:=$mode" "speed:=$target" \
+    "weights:=$weights" "panel:=true" "${extra[@]}" > >(tee "$console") 2>&1

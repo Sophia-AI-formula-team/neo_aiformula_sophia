@@ -1,6 +1,6 @@
 # Concept 车端部署
 
-11 月 20 日 Concept 部署版本为 **V6.27.8**，分支 `feat/concept-v626-live`，已验证源码 `f305d5f7acea5c87af0e2003bec13bdc06199d8f`。车机部署从备车目录开始。该目录的安装器负责新工作区、原名快捷方式和退出后回退。纯追踪是默认控制器，LYA 可在启动终端选择。[1120 部署说明](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/blob/experiment/vehicle-prep-20261120/docs/experiments/2026-11-20-mapassist/concept/DEPLOY.md) · [实测报告、视频和面板](vehicle_concept/checks/tracking_v6278/README.md) · [传感器接线](vehicle_concept/AGENTS.md)
+本分支部署 Concept Field 2.19.1。先读 [交接](vehicle_concept/AGENTS.md) 和 [部署](vehicle_concept/DEPLOY.md)。内含权重，独立工作区 /home/conceptws，保留 /home/workspace 和 init。旧 checks 只作历史证据。实车动作须由现场人员授权。
 
 # User-authorized experiment import (2026-11-04)
 

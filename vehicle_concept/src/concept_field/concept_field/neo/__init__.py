@@ -1,0 +1,1 @@
+"""Concept local joystick adapter."""

@@ -14,6 +14,15 @@ FX, FY, CX, CY, HEIGHT = 254.391622, 254.391622, 330.01302, 181.14964, .655
 REFERENCE_K = np.array([[FX, 0., CX], [0., FY, CY], [0., 0., 1.]])
 
 
+def raw_detail(bgr):
+    # 在原相机画面中取样，躲开投影黑边与相机边沿。分开算三通道，
+    # 防止单色画面因颜色差异被当成有纹理。未插值，不改变网络输入。
+    h, w = bgr.shape[:2]
+    margin = max(1, min(h, w) // 16)
+    crop = bgr[margin:-margin:12, margin:-margin:12]
+    return float(np.max(cv2.meanStdDev(crop)[1]))
+
+
 def measured_points(rows, width, height):
     marks = np.asarray(rows, dtype=float)
     if marks.ndim != 2 or marks.shape[1] != 4 or len(marks) < 4 or not np.isfinite(marks).all():
@@ -66,7 +75,11 @@ class CameraProjection:
     def rectify(self, bgr):
         if self.warp is None:
             return bgr
-        return cv2.warpPerspective(bgr, self.warp, (640, 360), flags=cv2.INTER_LINEAR)
+        # 车载投影外是相机没拍到的区域。仅在网络输入延拓边缘的纹理，
+        # 避免黑色三角形被当成近物。检测和控制仍以相机原有视野为限。
+        mode = cv2.BORDER_REFLECT_101 if self.profile == HONDA else cv2.BORDER_CONSTANT
+        return cv2.warpPerspective(bgr, self.warp, (640, 360), flags=cv2.INTER_LINEAR,
+                                   borderMode=mode)
 
     def restrict_predictions(self, road, lane, detections):
         if self.visible is None:
