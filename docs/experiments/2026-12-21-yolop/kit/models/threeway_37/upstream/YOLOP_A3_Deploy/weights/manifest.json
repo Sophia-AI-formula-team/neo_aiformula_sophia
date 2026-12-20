@@ -1,0 +1,29 @@
+{
+  "id": "threeway_37",
+  "sha256": "7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0",
+  "bytes": 79846421,
+  "source_sha256": "1958bb1b7150edc4cb3c87440e14f86988e90734ec51b613a0fbe1e9f89405f8",
+  "stock_sha256": "a411c983b661d6b26217019a968251c89a6b66c95400e4e7cb78f04a644ca10c",
+  "architecture": "a3_v14_lane_context_single_v1",
+  "input_contract": {
+    "version": 1,
+    "name": "a3_original_native",
+    "min_size": 640,
+    "max_size": 1280,
+    "size_divisible": 32,
+    "resize": "torch_bilinear",
+    "padding": "bottom_right_zero_normalized",
+    "normalize": "imagenet",
+    "restore": "torch_logits_crop_resize_align_corners_false",
+    "threshold": 0.5
+  },
+  "lane_tensors": 49,
+  "new_tensors": 13,
+  "new_params": 20032,
+  "changed": 36,
+  "frozen_tensors": 292,
+  "frozen_digest": "61209a29ea6bad2baee51c34e321ecd5d4ee36cdeb30dd1e00fc9f2ba1fb33f4",
+  "lane_digest": "132a154b098984914519cba0539c261db464df8523d17ac4b3377329d1f85550",
+  "field_acceptance": false,
+  "module": "caa25cb1a1fb02ac7bc1bb2553a8da2f84c193e0a775d9e4ac9c561cec2c5b37"
+}

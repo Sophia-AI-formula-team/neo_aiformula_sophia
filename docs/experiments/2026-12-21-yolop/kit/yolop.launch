@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -eo pipefail
+cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
+kit="$(pwd -P)"
+if [[ "$kit" == "$HOME/aiformula_runtime/yolop-20261221" && "${1:-}" != --check ]]; then
+    exec 8>>"$HOME/aiformula_runtime/.yolop-install.lock"
+    flock -sn 8 || { echo 'Installation in progress.' >&2; exit 1; }
+fi
+[[ $# -le 1 ]] || exit 2
+choice="${1:-}"
+if [[ -z "$choice" ]]; then
+    printf 'YOLOP  2026-12-21\n  [1] A3 V14\n  [2] VectorNav Threeway 37 (short segment)\n> '
+    read -r choice || exit 2
+fi
+case "${choice,,}" in
+    1|a3) action=a3 ;;
+    2|new|threeway)
+        echo 'Full-lap simulation failed. Short segment only after shadow review and team clearance.'
+        read -r -p 'Type READY for vehicle perception topics, otherwise cancel: ' reply || exit 2
+        [[ "$reply" == READY ]] || exit 2
+        action=vehicle ;;
+    --shadow) action=shadow ;;
+    --warmup) action=warmup ;;
+    --check) exec python3 -B field_contract.py verify ;;
+    *) echo 'Select 1 (A3) or 2 (Threeway).' >&2; exit 2 ;;
+esac
+unset VN_APPROVED VN_CAPTURE VN_MODE VN_CATALOG
+export VN_STOCK="$HOME/aiformula_runtime/yolop_a3_v14_20261012"
+export VN_PROFILE=threeway_37
+domain="${ROS_DOMAIN_ID:-0}"
+[[ "$domain" =~ ^(0|[1-9][0-9]{0,2})$ && "$domain" -le 232 ]] || exit 2
+exec 9>>"$HOME/aiformula_runtime/.yolop-${domain}.lock"
+flock -n 9 || { echo "YOLOP already running in this domain" >&2; exit 1; }
+source /opt/ros/foxy/setup.bash
+source /home/workspace/install/local_setup.bash
+[[ "$domain" == "${ROS_DOMAIN_ID:-0}" ]] || exit 1
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1
+launcher="$(ros2 pkg prefix launchers)/share/launchers/launch/yolop_a3.launch.py"
+if [[ "$action" == a3 ]]; then
+    python3 -B field_contract.py stock --launcher "$launcher"
+    exec ros2 launch launchers yolop_a3.launch.py "deployment_root:=$VN_STOCK" start_camera:=false start_lane_publisher:=false shadow:=false
+fi
+topic_mode=shadow
+if [[ "$action" == vehicle ]]; then
+    topic_mode=vehicle
+    export VN_APPROVED=FIELD_TEAM_READY
+fi
+python3 -B field_contract.py prepare --launcher "$launcher" --model "$VN_PROFILE" --mode "$topic_mode" >&2
+VN_CATALOG="$(python3 -B field_contract.py catalog --model "$VN_PROFILE")"
+export VN_CATALOG
+echo "domain=$domain profile=$VN_PROFILE mode=$action catalog=$VN_CATALOG" >&2
+if [[ "$action" == warmup ]]; then
+    export LD_PRELOAD=/lib/aarch64-linux-gnu/libgomp.so.1
+    exec "$VN_STOCK/venv/bin/python3" -B perception.py "$VN_PROFILE" --device cuda --repeats 60
+fi
+export VN_MODE="$action"
+shadow=true
+if [[ "$action" == vehicle ]]; then shadow=false; fi
+exec ros2 launch launchers yolop_a3.launch.py "deployment_root:=$kit/models/$VN_PROFILE" \
+    start_camera:=false start_lane_publisher:=false "shadow:=$shadow" device:=cuda score_threshold:=0.5 use_sim_time:=false

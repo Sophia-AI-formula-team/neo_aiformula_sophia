@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -eo pipefail
+test -n "$VN_STOCK"
+exec "$VN_STOCK/venv/bin/python3" -B "$@"
