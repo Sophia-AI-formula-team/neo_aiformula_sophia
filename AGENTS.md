@@ -1,3 +1,7 @@
+## 12 月 21 日 Concept 实验准备
+
+今天先读 [Concept 现场实验计划与车机交接](docs/experiments/2026-12-21-concept/README.md)。部署固定为 Field 2.19.2。下面 11 月的说明只供历史回查。
+
 ## 1121 Concept 实验准备
 
 11 月 21 日的 Concept 运行源码固定在 `6793a13c0a1a22c127accb452ef65a206d6f415d`。部署 agent 先读 [1121 Concept 车机部署](docs/experiments/2026-11-21-concept/DEPLOY.md)，核对快捷方式、实际生效的速度参数及旧版清理结果。其他车端方案参考 [1120 整车交接](docs/experiments/2026-11-20-mapassist/AGENT_DEPLOY_1120.md)。
