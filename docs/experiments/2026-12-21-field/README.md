@@ -66,3 +66,7 @@
 ### F02 · 手柄接管时关闭输出
 
 [8 次失联的门控、轮速与下限测量复盘](failures/02-manual-link/README.md)。
+
+### 13:06 Concept 主动测量
+
+[Vmin 操作、构建与测试记录](concept-vmin/README.md)

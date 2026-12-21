@@ -1,0 +1,405 @@
+--- a/src/concept_field/concept_field/drive.py
++++ b/src/concept_field/concept_field/drive.py
+@@ -35,6 +35,19 @@
+         if x>a and y>b and 0<prob<=1 and np.isfinite([a,b,x,y]).all():
+             rows.append(dict(class_id=k,score=prob,xyxy=[a,b,x,y]))
+     return rows
++
++
++def vmin_view(frame,seen,feed,age):
++    from .perception import corridor,risk,BODY_W
++    from .objects27 import detections
++    # Check the straight stopping corridor, including weak detections such as F01.
++    p,why=corridor(frame['road'],frame['lane'],bgr=frame['bgr'],short=True)
++    if why!='ok':return why
++    weak,_=detections(frame,frame['road'],frame['lane'],frame['bgr'])
++    candidates=tuple(seen)+tuple(q for q in weak if q.score>=.30)
++    if any(-.5<o.x<2.5 and abs(o.y)<BODY_W+.25+o.radius for o in candidates):
++        return 'probe_blocked'
++    return risk(p,.50,0.,seen,feed[0],age)[0]
+ 
+ 
+ def measurement_view(driver,d,frame,ns,age,feed):
+@@ -119,6 +132,7 @@
+     def _gate(self,msg):
+         try:
+             data=json.loads(msg.data)
++            self.vmin_at=time.monotonic() if data.get('vmin_active') else -math.inf
+             self.auto_active=bool(data.get('output_enabled') and not (data.get('manual_held') or data.get('paused') or data.get('estop')))
+             if data.get('settings') and (data.get('config_id','')!=self.config_id or
+                     data['settings']!=json.loads(self.settings.encode())):
+@@ -202,6 +216,21 @@
+             self.error(exc)
+             self.cycle.reset();self.controller=self.cycle.ctrl
+             d=Decision('processing_fault')
++        # Measurement history stays separate from the normal controller.
++        if self.settings.measure_only and d.reason=='manual_measurement_only':
++            try:
++                d=measurement_view(self,d,frame,ns,age,feed)
++                why=vmin_view(frame,d.seen,feed,age)
++                d.report['vmin_view']=why
++                if why=='ok' and time.monotonic()-getattr(self,'vmin_at',-math.inf)<.20:
++                    # Maximum authorized by this image. Gate applies the lower trial step.
++                    d=replace(d,speed=.50,reason='vmin_probe')
++            except Exception as exc:
++                self.measurement_state=None
++                self.error(exc)
++                d=replace(d,report=dict(measure_only=True,measurement_error=type(exc).__name__))
++        else:
++            self.measurement_state=None
+         end=time.monotonic_ns()
+         issued=self.get_clock().now().nanoseconds
+         if not 0<=issued-ns<=260_000_000:
+@@ -240,7 +269,7 @@
+                 group.poses.append(p)
+             self.targets.publish(group)
+         road=d.path
+-        if self.profile=='C' and d.report is not None:
++        if self.profile=='C' and d.report is not None and not self.settings.measure_only:
+             d.report['observed_road']=self.controller.local.stats
+             # 与同一次前向推理绑定。仅在指令发布后生成，保留原始框供会后分清识别误报和轨迹冲突。
+             minimum=self.controller.objects.admission.follow_min
+@@ -248,16 +277,6 @@
+                 frame['boxes'],frame['labels'],frame['scores']) if int(k)==1 and float(s)>=minimum),reverse=True)
+             d.report['ground_review']=self.controller.objects.review
+             d.report['lateral_motion']=[[o.x,o.y,o.vy,o.age,o.hits] for o in d.seen]
+-        # Only the display and recorder see this copy. Never advance control state.
+-        if self.settings.measure_only and d.reason=='manual_measurement_only':
+-            try:
+-                d=measurement_view(self,d,frame,ns,age,feed)
+-            except Exception as exc:
+-                self.measurement_state=None
+-                self.error(exc)
+-                d=replace(d,report=dict(measure_only=True,measurement_error=type(exc).__name__))
+-        else:
+-            self.measurement_state=None
+         from .fast27 import NATIVE
+         audit=dict(geometry_backend='native' if NATIVE else 'numpy',link='inline' if self.inline else 'dds',vision=__import__('os').environ.get('CONCEPT_VISION','B14'),version='2.19.2',controller=self.settings.controller,profile=self.profile,seq=self.count,capture_ns=ns,issued_ns=issued,
+                    config_id=self.config_id,settings=json.loads(self.settings.encode()),
+--- a/src/concept_field/concept_field/panel.py
++++ b/src/concept_field/concept_field/panel.py
+@@ -18,6 +18,13 @@
+ 
+ 
+ WHY={
++'vmin_done':'Vmin 已测得，松开按钮并等车停稳',
++'vmin_probe':'Vmin 直行测量中',
++'vmin_feedback_gap':'轮速中断，测量已停止',
++'vmin_asymmetric':'两轮起转不一致，测量已停止',
++'vmin_stall':'降档后未能保持转动，未保存',
++'probe_time':'测量超时','probe_distance':'达到测量行程上限','probe_yaw':'偏航超限',
++
+ 'manual_measurement_only':'手柄测量中','waiting_settings':'正在同步设置',
+ 'invalid_panel':'面板心跳无效，已关输出','changed_panel':'窗口来源变更，已关输出',
+ 'panel_timeout':'面板失联，已关输出','wheel_gyro_stamp_skew':'轮速和陀螺时间差过大',
+@@ -263,6 +270,16 @@
+             else:
+                 b.clicked.connect(lambda checked=False,key=k:self.action(key))
+             buttons.addWidget(b,1)
++        if self.profile=='C':
++            b=W.QPushButton('按住测 Vmin')
++            b.setObjectName('hold')
++            b.setAutoRepeat(False)
++            b.setFocusPolicy(C.Qt.NoFocus)
++            b.pressed.connect(self.press)
++            b.released.connect(self.release)
++            self.buttons['hold']=b
++            buttons.insertWidget(1,b,1)
++            b.hide()
+         self.buttons['stop'].setShortcut('Esc')
+         root.addLayout(buttons)
+         self.render()
+@@ -288,6 +305,15 @@
+         self.audit.gate(self.status)
+         self.sync_config()
+         probe=self.status.get('floor_probe')
++        pair=self.status.get('vmin_result')
++        if (pair and probe and self.mode=='vehicle' and self.settings.measure_only and
++                self.status.get('vmin_stopped') and self.status.get('paused') and
++                not self.held and not self.pending_settings and not self.status.get('manual_held')
++                and not self.status.get('estop') and not self.status.get('vmin_active')):
++            from dataclasses import replace
++            if self.configure(replace(self.settings,start=pair[0],sustain=pair[1],measure_only=False)):
++                self.audit.write('vmin_result',dict(start=pair[0],sustain=pair[1]))
++                probe=dict(start=pair[0],sustain=pair[1])
+         if probe and (probe.get('start') and probe.get('sustain')) and self.mode=='vehicle':
+             pair=probe['start'],probe['sustain']
+             if getattr(self,'measured',None)!=pair:
+@@ -354,7 +380,7 @@
+ 
+     def heartbeat(self):
+         self.last_beat=time.monotonic()
+-        self.operator.publish(String(data=json.dumps(dict(window=self.ident,profile=self.profile,pressed=self.held,change=self.pending_settings,
++        self.operator.publish(String(data=json.dumps(dict(window=self.ident,profile=self.profile,pressed=self.held,vmin=self.held and self.profile=='C',change=self.pending_settings,
+                                                          ns=self.node.get_clock().now().nanoseconds))))
+ 
+     def notify(self,text):
+@@ -643,11 +669,25 @@
+         if self.pending_settings:tip='设置同步中'
+         if self.audit.failed:
+             tip='本次日志写入失败，请检查磁盘'
+-        if g.get('floor_probe'):
+-            tip=g['floor_probe']['text'] if enabled else '调参填写实测下限，或开启输出，用手柄测量。'
+-            self.buttons['go'].setEnabled(False)
+-            self.buttons['go'].setText('仅限手柄')
+-            self.authority.setText('仅手柄测量 · 自动驾驶已禁用')
++        if self.profile=='C':
++            measuring=bool(g.get('floor_probe'))
++            btn=self.buttons['hold']
++            btn.setVisible(measuring)
++            self.buttons['go'].setVisible(not measuring)
++            btn.setEnabled(measuring and can and enabled and not self.pending_settings and
++                not self.audit.failed and (self.held or g.get('vmin_ready',False)))
++            if measuring:
++                why_probe=g.get('vmin_reason')
++                self.buttons['go'].setEnabled(False)
++                self.authority.setText('Vmin 直行测量 · 松手停')
++                if not enabled:tip='先开启输出，清空前方，按住测 Vmin'
++                elif g.get('vmin_active'):tip='正在直行测 Vmin  %.2f m/s · 松手停'%g['linear_mps']
++                elif why_probe:tip=WHY.get(why_probe,why_probe)
++                elif g.get('vmin_view')!='ok':tip=WHY.get(g.get('vmin_view'),'等待前方通路')
++                elif not g.get('joy_fresh'):tip='等待手柄连接'
++                elif not g.get('vmin_ready'):tip='等待停稳、车况与控制门就绪'
++                else:tip='清空前方，按住测 Vmin，车辆将前移 · 松手停'
++                if extra:tip=g['floor_probe']['text']
+         notice=self.notification if now<self.until else tip
+         if extra or why in ('no_wheel_response','weak_drive_response','left_wheel_unresponsive','right_wheel_unresponsive') or g.get('floor_probe'):
+             notice=tip
+--- a/src/concept_control_gate/concept_control_gate/node.py
++++ b/src/concept_control_gate/concept_control_gate/node.py
+@@ -80,6 +80,12 @@
+         self.gate.recover_gap = self.field.profile == 'C'
+         self.config_id=''
+         self.config_ready=True
++        self.trial=None
++        self.vmin_view='no_clear_view'
++        self.vmin_stamp=0
++        self.vmin_result=None
++        self.vmin_rest=None
++        self.vmin_reason=''
+         self.probe=None
+         if self.field.settings and self.field.settings.measure_only:
+             from .floor_probe import FloorProbe
+@@ -228,6 +234,28 @@
+         self.field.end()
+         self.stop()
+ 
++    def trial_ready(self,ns,now):
++        g=self.gate
++        return (self.run_mode=='vehicle' and self.probe is not None and self.config_ready
++                and g.enabled and g.ready and g.paused and not g.manual_held and not g.estop
++                and 0<=now-g.joy_at<=.25 and self.state_fresh()
++                and self.vmin_rest is not None and now-self.vmin_rest>=.35
++                and self.vmin_view=='ok' and 0<=ns-self.vmin_stamp<=260000000)
++
++    def end_trial(self,reason):
++        trial=self.trial
++        if trial is None:return
++        self.trial=None
++        self.vmin_reason=reason
++        self.vmin_result=trial.result if reason=='vmin_done' else None
++        self.field.end()
++        self.vmin_rest=None
++        self.field.last_positive=False
++        if not self.gate.manual_held and not self.gate.paused:
++            self.gate.pause(self.now(),reason)
++            self.stop()
++        self.report()
++
+     def operator(self,msg):
+         ns=self.get_clock().now().nanoseconds
+         now=time.monotonic()
+@@ -252,6 +280,20 @@
+             if self.gate.enabled:
+                 self.fault(event)
+             return
++        if self.trial is not None:
++            if event=='released' or not d.get('vmin') or d.get('change'):
++                self.end_trial('probe_released')
++            return
++        if self.probe is not None and event=='press' and d.get('vmin') is True:
++            from .floor_probe import VminTrial
++            if self.trial_ready(ns,now) and self.graph_ok() and self.gate.resume(self.now(),time.monotonic()):
++                self.trial=VminTrial(time.monotonic())
++                self.vmin_result=None
++                self.vmin_reason=''
++                self.field.begin(time.monotonic())
++                self.report()
++            else:self.vmin_reason='probe_interlocked'
++            return
+         if self.field.profile=='C' and d.get('change'):
+             self.change_settings(d['change'])
+         if self.field.profile!='S':
+@@ -286,11 +328,19 @@
+         self.field.review=StopWindow(settings.lock,settings.recover)
+         self.field.last_positive=False
+         self.probe=FloorProbe() if settings.measure_only else None
++        self.vmin_result=None
++        self.vmin_reason=''
++        self.vmin_stamp=0
+         self.config_id=key
+         self.config_ready=False
+         self.report()
+ 
+     def supervise(self):
++        if self.trial is not None:
++            why=self.trial.guard(time.monotonic(),self.field,self.gate,self.state_fresh())
++            if not why and self.gate.auto_at!=-math.inf and not self.gate.auto_is_fresh(self.now(),time.monotonic()):
++                why='image_timeout'
++            if why:self.end_trial(why)
+         if not self.gate.enabled:
+             return
+         active=not self.gate.paused and not self.gate.manual_held
+@@ -332,6 +382,13 @@
+                 valid=False
+             if valid:
+                 self.field.measure(data)
++                if max(abs(data['rightRpm']),abs(data['leftRpm']))<=2 and abs(data['gyro'])<.08:
++                    if self.vmin_rest is None:self.vmin_rest=time.monotonic()
++                else:self.vmin_rest=None
++                if (self.trial is not None and self.gate.ready and
++                        data['wheel_source_ns']*1e-9>self.gate.resume_stamp):
++                    self.trial.sample(data['wheel_source_ns']*1e-9,*self.gate.sent,data['rightRpm'],data['leftRpm'])
++                    self.supervise()
+                 if self.probe is not None and self.gate.enabled and self.gate.manual_held and self.gate.ready:
+                     self.probe.push(data['wheel_source_ns']*1e-9,*self.gate.sent,data['rightRpm'],data['leftRpm'])
+                 # 同一轮速可能因陀螺到达再次发布。仅使用采集时间不同的新回传。
+@@ -348,6 +405,8 @@
+         except (KeyError, ValueError, TypeError,OverflowError):
+             valid = False
+         if not valid:
++            self.vmin_rest=None
++            if self.trial is not None:self.end_trial('vmin_feedback_gap')
+             self.paired_ns = None
+             received = self.get_clock().now().nanoseconds
+             detail = dict(received_ns=received, reason='invalid_message')
+@@ -413,6 +472,9 @@
+                     d.get('settings')==json.loads(self.field.settings.encode())):
+                 self.config_ready=True
+                 self.field.last_positive=False
++            if self.probe is not None and d.get('config_id')==self.config_id:
++                self.vmin_view=(d.get('tracking') or {}).get('vmin_view','no_clear_view')
++                self.vmin_stamp=d['capture_ns']
+             if (d['profile']==self.field.profile and d['requested']==[0.,0.]
+                     and type(d['capture_ns']) is int and d['capture_ns']>0):
+                 reason=d.get('stop_evidence')
+@@ -450,6 +512,19 @@
+                 self.gate.pause(self.now(), 'invalid_auto_command')
+                 self.stop()
+             return
++        if self.probe is not None:
++            if self.trial is None:
++                event['result']='inactive'
++                return
++            if seconds(header)<=self.gate.resume_stamp:
++                event['result']='before_resume_or_duplicate'
++                return
++            if speed!=.50 or yaw!=0.:
++                event['result']='probe_blocked'
++                self.end_trial('probe_blocked')
++                return
++            speed=self.trial.command
++            event['speed_mps']=speed
+         # 轮速可能在规划发出后已掉到静止。不得把维持请求临时抬成起步油门。
+         if (self.field.settings and speed>0 and
+               (speed<self.field.settings.floor(self.field.speed) or
+@@ -473,6 +548,8 @@
+                 return
+             self.plan_ns = event['capture_ns']
+             self.dispatch_accepted(event)
++        elif self.trial is not None:
++            self.end_trial('probe_interlocked')
+         elif event['result'] == 'expired_image':
+             self.tick()
+         elif event['result'] in ('expired_or_future','timed_out'):
+@@ -634,6 +711,9 @@
+             settings=json.loads(self.field.settings.encode()) if self.field.settings else None,
+             drive_history=list(self.drive_history),clock_trace=dict(self.trace, recent_requests=list(self.recent_requests),edges=list(self.output_edges)),
+             manual_held=g.manual_held, estop=g.estop, mode=mode, reason=g.reason,
++            vmin_active=self.trial is not None,vmin_reason=self.vmin_reason,
++            vmin_view=self.vmin_view,vmin_ready=self.trial_ready(int(stamp*1e9),now),
++            vmin_result=self.vmin_result,vmin_stopped=self.vmin_rest is not None and now-self.vmin_rest>=.35 and self.state_fresh(),
+             floor_probe=None if self.probe is None else dict(start=self.probe.start,sustain=self.probe.sustain,text=self.probe.text()),
+             stop_state=self.field.review.state(now,self.field.speed),
+             stop_elapsed=0. if self.field.review.start is None else now-self.field.review.start,
+--- a/src/concept_control_gate/concept_control_gate/floor_probe.py
++++ b/src/concept_control_gate/concept_control_gate/floor_probe.py
+@@ -1,4 +1,4 @@
+-"""被动观测直行手柄台阶。没有发送器。只给出已观测到的可用设置，不外推。"""
++"""手柄被动测量及按住前进的 Vmin 测量状态。两种测量均由门控负责授权。"""
+ from collections import deque
+ import math
+ 
+@@ -48,3 +48,72 @@
+         if self.start is None:return '手柄直行 · 从静止小幅递增，每档保持，等待双轮起转'
+         if self.sustain is None:return '起步 %.2f · 缓慢收油，每档保持至少 1.2 秒'%self.start
+         return '实测可用  起步 %.2f  /  维持 %.2f  ·  松开手柄，调参中读取实测值'% (self.start,self.sustain)
++
++
++class VminTrial:
++    """Single forward trial. Only fresh paired wheel samples advance the steps."""
++    def __init__(self,now):
++        self.begin=now
++        self.command=.20
++        self.last=None
++        self.since=None
++        self.moving=None
++        self.start=None
++        self.result=None
++        self.error=''
++        self.n=0
++
++    def guard(self,now,field,gate,fresh):
++        if self.error:return self.error
++        if not field.held or now-field.panel_at>.12:return 'probe_released'
++        if gate.estop or gate.manual_held or not gate.enabled or gate.paused:return 'probe_manual_abort'
++        if not fresh or now-gate.joy_at>.25:return 'probe_interlocked'
++        if now-self.begin>3.8:return 'probe_time'
++        if field.distance>=.80:return 'probe_distance'
++        if field.heading>=.10 or abs(field.rate)>.25:return 'probe_yaw'
++        if field.speed<-.025 or field.speed>.60:return 'probe_speed'
++        if self.result:return 'vmin_done'
++        return ''
++
++    def sample(self,t,applied,yaw,right,left):
++        if self.error or self.result:return
++        if self.last is not None:
++            if t==self.last:return
++            if not 0<t-self.last<=.20:
++                self.error='vmin_feedback_gap';return
++        self.last=t
++        if not all(map(math.isfinite,(t,applied,yaw,right,left))) or yaw or min(right,left)<-2 or max(right,left)>48:
++            self.error='probe_speed';return
++        if abs(right-left)>12:
++            self.error='vmin_asymmetric';return
++        if applied!=self.command:
++            self.since=self.moving=None
++            self.n=0
++            return
++        if self.since is None:self.since=t
++        rolling=min(right,left)>=6
++        if self.start is None:
++            if rolling:
++                if self.moving is None:self.moving=t
++                self.n+=1
++                if t-self.moving>=.16 and self.n>=4:
++                    self.start=self.command
++                    self.command=round(self.start-.05,2)
++                    self.since=self.moving=None
++                    self.n=0
++                return
++            self.moving=None
++            self.n=0
++            if t-self.since>=.22:
++                if max(abs(right),abs(left))>2:
++                    if t-self.since>.40:self.error='vmin_asymmetric'
++                elif self.command<.50:
++                    self.command=round(self.command+.10,2)
++                    self.since=None
++                else:self.error='no_wheel_response'
++        elif not rolling:
++            self.error='vmin_stall'
++        else:
++            self.n+=1
++            if t-self.since>=1.2 and self.n>=12:
++                self.result=(self.start,self.command)
