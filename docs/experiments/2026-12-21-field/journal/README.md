@@ -41,3 +41,9 @@
 - 10:03–10:04 车端 Orin CUDA 事件拆分，road0 原图 640×360，网络输入 1152×640。预热 5 次、统计 12 次。解码车道中位 265.81 ms，共享主干 29.91 ms，FPN/RPN/ROI 合计约 15.60 ms。详见 [分段回执](../vehicle/threeway-profile.log)。
 - 10:04:06 生成车端选择器改动，选 2 直接走正式感知话题，相机未起则等候。同步更新本机部署清单。10:04:37 确认旧版菜单进程仍停在终端输入并占锁，退出该菜单。
 - 10:04:54–10:05:08 备份旧入口到车端 Downloads/field-20261221/selector-original，切换并核对文件摘要。模拟相机延迟出现通过。使用 exec echo 替换最终启动做参数核对，两项均为 shadow:=false。allnodes 仅解析启动参数，未启动车辆。[最终入口检查](../vehicle/selector-final.log) · [差异](../vehicle/selector.patch)
+## GitHub 归档
+
+- 10:06:29–10:07:04 核对 Neo 公开仓库 ID、推送地址、准备分支与主分支。回读两端网络配置和 AX3000 对话。专网凭据保留在现场电脑，设备序列号在公开日志中隐去。
+- 10:08:01 汇总部署、短时网络验证、远程桌面、性能及选择器证据。首次提交缺 Git 身份，按上次实验的 GitHub noreply 身份配置两个本机克隆。
+- 10:08:26 实验分支首次推送 9dd1c6d，含 32 个文件。
+- 10:09:22 独立文档分支推送 14e81db，建立 [标准配置 PR #59](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/pull/59)。实验分支同步收录配置全文。

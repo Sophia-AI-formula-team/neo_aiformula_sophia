@@ -17,3 +17,5 @@
 - 初次菜单模拟用 echo 替换 exec，选 1 后模拟脚本继续执行了后续分支。最终用 exec echo 保持退出语义，两次选择各生成一条正式启动命令。原始日志中相机序列号已隐去。
 
 [完整操作时间线](journal/README.md) · [现场回执目录](vehicle/) · [快捷方式](vehicle/desktop-check.log)
+
+[车辆 AX3000 无线连接标准配置](../../vehicle/AX3000.md) · [主分支文档 PR #59](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/pull/59)
