@@ -1,0 +1,123 @@
+--- a/src/concept_field/concept_field/drive.py
++++ b/src/concept_field/concept_field/drive.py
+@@ -122,6 +122,7 @@
+         self.err_at=-math.inf
+         self.ready=Condition()
+         self.pending=None
++        self.pending_map=None
+         self.done=False
+         self.thread=Thread(target=self.preview,daemon=True)
+         self.inbox=Condition()
+@@ -341,6 +342,7 @@
+                               planning=(end-stamp_now)/1e6,request=(issued-ns)/1e6))
+         if self.settings.measure_only:
+             audit['raw_detections']=raw_detections(frame)  # offline diagnostics only
++        audit['dt_ms']['after_request']=(time.monotonic_ns()-end)*1e-6
+         self.decisions.publish(String(data=json.dumps(audit,default=lambda v:v.tolist(),separators=(',',':'),allow_nan=False)))
+         # Map data stays off the controller's /decision stream.
+         if time.monotonic()-self.map_at>=.20 and self.lap_pub.get_subscription_count():
+@@ -348,7 +350,10 @@
+             try:
+                 view=self.lap_view(d)
+                 view['capture_ns']=ns
+-                self.lap_pub.publish(String(data=json.dumps(view,separators=(',',':'),allow_nan=False)))
++                # Only the immutable display snapshot crosses to the JPEG worker.
++                with self.ready:
++                    self.pending_map=view
++                    self.ready.notify()
+             except Exception as exc:self.error(exc)
+         if self.overlay.get_subscription_count() or self.input_view.get_subscription_count():
+             with self.ready:
+@@ -409,11 +414,16 @@
+     def preview(self):
+         while True:
+             with self.ready:
+-                self.ready.wait_for(lambda:self.pending is not None or self.done)
++                self.ready.wait_for(lambda:self.pending is not None or self.pending_map is not None or self.done)
+                 if self.done:
+                     return
+-                stamp,frame_id,frame,d=self.pending
+-                self.pending=None
++                snapshot,self.pending_map=self.pending_map,None
++                item,self.pending=self.pending,None
++            if snapshot is not None:
++                try:self.lap_pub.publish(String(data=json.dumps(snapshot,separators=(',',':'),allow_nan=False)))
++                except Exception as exc:self.error(exc)
++            if item is None:continue
++            stamp,frame_id,frame,d=item
+             try:
+                 if self.input_view.get_subscription_count():
+                     ok,data=cv2.imencode('.jpg',frame['bgr'],[cv2.IMWRITE_JPEG_QUALITY,85])
+@@ -466,6 +476,12 @@
+             def spin_camera():
+                 while rclpy.ok() and not node.done:
+                     vision.spin_once(timeout_sec=.05)
++            # Keep the static Torch/ROS object graph out of cyclic scans on
++            # the planning thread. Newly created cycles are still collected.
++            import gc,sys
++            gc.collect()
++            gc.freeze()
++            sys.setswitchinterval(.001)
+             worker=Thread(target=spin_camera,name='zed-inference',daemon=True)
+             worker.start()
+             executor=MultiThreadedExecutor(num_threads=2)
+--- a/src/concept_field/concept_field/race27.py
++++ b/src/concept_field/concept_field/race27.py
+@@ -450,7 +450,7 @@
+             x[:,i+1]=X+np.cos(H+.5*turn)*advance
+             y[:,i+1]=Y+np.sin(H+.5*turn)*advance
+             vel,rates=new_v,new_r
+-            if i==0 and fast27.NATIVE and not recording:
++            if i==0 and fast27.NATIVE and not recording and guide is None:
+                 fast27.advance(p,x,y,h,room,BODY_W,tv,ang_tau,lead,aim,
+                                step,target,low,high,look,off,vel,rates,kept,av,ar)
+                 break
+@@ -659,6 +659,25 @@
+             reward=np.minimum(1.,d['gap'])-np.minimum(3.,abs(aim-goal))+.5*d['target']/max(1.,np.max(d['target']))
+             scores=scores+w*np.std(scores)*reward
+         j=int(np.argmax(scores))
++        # Prefer a gentler first turn only among already proven routes at
++        # the same speed. Never smooth the selected command after rollout.
++        if (.45<v<2.15 and not self.sim and not d['avoid'] and not d['short']
++                and not hasattr(p,'live') and len(scores)>1 and dt<=.2
++                and abs(d['cmd'][j])>abs(self.last_rate)+.055 and abs(d['cmd'][j])>.12 and d['edge'][j]>.12
++                and all(o.x>max(6.,d['stop'][j]+2.) for o in seen)):
++            cmd=d['cmd']
++            eligible=((d['pace']==d['pace'][j]) & (cmd*cmd[j]>0.)
++                      & (abs(cmd)<=abs(cmd[j])) & (abs(cmd)>=max(.35*abs(cmd[j]),abs(self.last_rate)-.025)) & (d['gap']>=min(1.,d['gap'][j]))
++                      & (d['edge']>=min(.30,d['edge'][j])))
++            # Penalise large steering only when the turn is discretionary.
++            # The comparison retains the original winner as a fallback.
++            scale=float(np.std(scores))
++            cost=np.minimum(abs(cmd),1.7)+.35*np.minimum(abs(cmd-self.last_rate),.4)
++            ranked=np.where(eligible,scores-1.9*scale*cost,-np.inf)
++            best=int(np.argmax(ranked))
++            if best!=j:
++                info['smooth']=[float(cmd[j]),float(cmd[best])]
++                j=best
+         self.expected_v=float(v+(model.gain[0]*d['pace'][j]-v)*(-np.expm1(-dt/max(.01,model.tau[0]))))
+         info['guard']=self.speed_guard
+         if self.keep_current:self.last_path=(d['x'][j].copy(),d['y'][j].copy(),float(v),float(r))
+--- a/src/concept_control_gate/concept_control_gate/core.py
++++ b/src/concept_control_gate/concept_control_gate/core.py
+@@ -112,8 +112,18 @@
+     def command(self, value, source, stamp, now):
+         if self.paused or self.estop or not self.enabled or self.manual_held:
+             return 'inactive'
+-        # Enforce deadlines even if a new callback runs before the watchdog tick.
+-        self.check_auto_time(stamp, now)
++        # A valid replacement in this callback is already available. Do not
++        # insert a zero handshake between two commands in the same dispatch.
++        # A watchdog that already stopped output still requires its zero ACK.
++        replace_now = (self.recover_gap and self.ready and self.sent != ZERO
++                       and self.reason == 'auto_command_received'
++                       and 0 <= now-self.auto_at <= COMMAND_TIMEOUT
++                       and stamp >= self.auto_stamp and stamp < self.tracking_deadline
++                       and source > max(self.resume_stamp, self.auto_stamp)
++                       and 0 <= stamp-source <= ACCEPT_IMAGE_TIMEOUT
++                       and value[0] > 0. and all(map(math.isfinite, value)))
++        if not replace_now:
++            self.check_auto_time(stamp, now)
+         if self.paused:
+             return 'timed_out'
+         if source <= max(self.resume_stamp, self.auto_stamp):

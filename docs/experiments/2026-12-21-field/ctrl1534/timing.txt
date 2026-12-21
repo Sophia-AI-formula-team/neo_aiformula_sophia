@@ -1,0 +1,10 @@
+map [('stage', 'collect'), ('distance', 217.8461924555654), ('x', 2.5871005426167653), ('y', -2.1335126134324534), ('yaw', 5.879123399056529), ('version', 0), ('match', None)]
+baseline overhead 2 Counter({'positive_pairs': 496, 'deadline_misses': 42, 'late': 23, 'dropped': 22}) p95 249.2
+updated overhead 2 Counter({'positive_pairs': 513, 'deadline_misses': 15, 'late': 6, 'dropped': 1}) p95 173.6
+installed overhead 2 Counter({'positive_pairs': 517, 'deadline_misses': 14, 'late': 3}) p95 171.6
+baseline overhead 6 Counter({'positive_pairs': 487, 'deadline_misses': 43, 'late': 29, 'dropped': 23}) p95 260.0
+updated overhead 6 Counter({'positive_pairs': 513, 'deadline_misses': 15, 'late': 6, 'dropped': 1}) p95 173.7
+installed overhead 6 Counter({'positive_pairs': 517, 'deadline_misses': 14, 'late': 3}) p95 171.6
+baseline overhead 10 Counter({'positive_pairs': 488, 'deadline_misses': 50, 'late': 25, 'dropped': 25}) p95 252.2
+updated overhead 10 Counter({'positive_pairs': 513, 'deadline_misses': 15, 'late': 6, 'dropped': 1}) p95 173.7
+installed overhead 10 Counter({'positive_pairs': 517, 'deadline_misses': 14, 'late': 3}) p95 171.6
