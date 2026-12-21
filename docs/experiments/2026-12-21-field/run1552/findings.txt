@@ -1,0 +1,33 @@
+run 15:52:47.284 16:00:02.888 Counter({'native': 6536}) Counter({'ok': 18683, 'wheel_gyro_stamp_skew': 2, 'unsupported_can_rpm_range': 1}) Counter({'manual_released': 570, 'manual_takeover': 499, 'auto_command_received': 406, 'output_disabled': 161, 'startup': 111, 'blocked_view': 92, 'joy_timeout': 87, 'waiting_fresh_auto': 49, 'output_enabled': 23, 'zero_requested': 20, 'waiting_new_auto': 8})
+map 1760 Counter({'collect': 1760}) 327.9512772426526 -5.729675999384102 0.7284511986937999 1 6
+RUN 15:55:32.477 15:56:07.848 35.37 dispatch 533 Counter({'accepted': 531, 'before_resume_or_duplicate': 2}) positive 421 mode Counter({(2.0, 'direct'): 533})
+reasons Counter({'ok': 423, 'path_hits_edge': 98, 'confirming_view': 6, 'no_lane_support': 5, 'edge_under_body': 1}) zeros Counter({'zero_requested': 5}) smooth 1
+latency {'input': [51.62, 58.49, 59.66], 'inference': [50.5, 56.19, 58.76], 'codec': [0.72, 2.56, 4.23], 'planning': [30.1, 44.98, 50.39], 'request': [146.62, 166.18, 175.3]}
+v [2.15, 2.33, 2.36, 2.4, 2.45] w [0.04, 0.56, 0.6, 1.05, 1.64] gyro [0.04, 0.21, 0.31, 0.42, 0.47]
+wait age []
+end Counter({'path_hits_edge': 62}) blocked_view
+RUN 15:56:33.368 15:56:41.203 7.84 dispatch 114 Counter({'accepted': 112, 'before_resume_or_duplicate': 2}) positive 112 mode Counter({(2.0, 'direct'): 114})
+reasons Counter({'ok': 114}) zeros Counter({'joy_timeout': 1}) smooth 0
+latency {'input': [50.28, 58.74, 60.28], 'inference': [51.48, 56.91, 59.31], 'codec': [0.73, 2.7, 6.9], 'planning': [37.87, 51.51, 55.16], 'request': [157.0, 175.2, 186.36]}
+v [2.12, 2.29, 2.32, 2.33, 2.35] w [0.2, 0.6, 0.65, 0.8, 1.0] gyro [0.08, 0.31, 0.36, 0.41, 0.42]
+wait age []
+end Counter({'ok': 57}) joy_timeout
+RUN 15:56:45.216 15:56:53.278 8.06 dispatch 116 Counter({'accepted': 114, 'before_resume_or_duplicate': 2}) positive 114 mode Counter({(2.0, 'direct'): 116})
+reasons Counter({'ok': 116}) zeros Counter({'joy_timeout': 1}) smooth 0
+latency {'input': [53.25, 60.25, 62.4], 'inference': [53.4, 58.77, 60.25], 'codec': [0.91, 4.03, 6.74], 'planning': [41.82, 53.7, 61.68], 'request': [162.65, 182.77, 191.05]}
+v [2.05, 2.17, 2.19, 2.21, 2.23] w [0.0, 0.57, 0.64, 0.8, 0.84] gyro [0.03, 0.12, 0.14, 0.16, 0.17]
+wait age []
+end Counter({'ok': 57}) joy_timeout
+RUN 15:56:55.998 15:57:33.208 37.21 dispatch 541 Counter({'accepted': 536, 'expired_image': 3, 'before_resume_or_duplicate': 2}) positive 427 mode Counter({(2.0, 'direct'): 541})
+reasons Counter({'ok': 430, 'no_lane_support': 90, 'confirming_view': 9, 'path_hits_edge': 6, 'edge_under_body': 3, 'camera_expired': 2, 'short_stopping_view': 1}) zeros Counter({'waiting_fresh_auto': 31, 'zero_requested': 5}) smooth 1
+latency {'input': [51.82, 59.36, 60.58], 'inference': [52.3, 59.89, 64.21], 'codec': [0.81, 21.25, 36.21], 'planning': [38.81, 66.6, 72.58], 'request': [159.46, 213.04, 233.87]}
+v [2.24, 2.38, 2.41, 2.45, 2.51] w [0.2, 0.64, 1.11, 1.68, 1.68] gyro [0.12, 0.39, 0.44, 0.6, 0.68]
+wait age [303.62, 307.33, 308.99, 309.11, 309.11]
+end Counter({'no_lane_support': 63}) blocked_view
+RUN 15:55:32.477 15:57:33.208 120.73 dispatch 1304 Counter({'accepted': 1293, 'before_resume_or_duplicate': 8, 'expired_image': 3}) positive 1074 mode Counter({(2.0, 'direct'): 1304})
+reasons Counter({'ok': 1083, 'path_hits_edge': 104, 'no_lane_support': 95, 'confirming_view': 15, 'edge_under_body': 4, 'camera_expired': 2, 'short_stopping_view': 1}) zeros Counter({'waiting_fresh_auto': 31, 'zero_requested': 10, 'joy_timeout': 2}) smooth 2
+latency {'input': [51.81, 58.93, 60.27], 'inference': [51.48, 58.18, 61.32], 'codec': [0.77, 5.99, 17.09], 'planning': [34.74, 56.37, 66.12], 'request': [154.46, 186.36, 207.85]}
+v [2.16, 2.35, 2.38, 2.43, 2.51] w [0.08, 0.6, 0.75, 1.45, 1.68] gyro [0.06, 0.32, 0.39, 0.55, 0.68]
+wait age [303.62, 307.33, 308.99, 309.11, 309.11]
+end Counter({'no_lane_support': 63}) blocked_view
+joy [('15:53:01.084', 'startup', True, 'disabled'), ('15:54:25.166', 'joy_timeout', False, 'paused'), ('15:54:29.285', 'joy_timeout', True, 'paused'), ('15:55:25.817', 'joy_timeout', False, 'paused'), ('15:55:28.786', 'joy_timeout', True, 'paused'), ('15:56:30.446', 'joy_timeout', False, 'paused'), ('15:56:31.187', 'joy_timeout', True, 'paused'), ('15:56:41.203', 'joy_timeout', False, 'paused'), ('15:56:41.988', 'joy_timeout', True, 'paused'), ('15:56:53.278', 'joy_timeout', False, 'paused'), ('15:56:54.087', 'joy_timeout', True, 'paused')]
