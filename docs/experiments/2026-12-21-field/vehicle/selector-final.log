@@ -1,0 +1,11 @@
+2026-12-21T10:05:06+09:00
+YOLOP  2026-12-21
+  [1] A3 V14
+  [2] VectorNav Threeway 37 (short segment)
+> A3 V14 a411c983b661d6b26217019a968251c89a6b66c95400e4e7cb78f04a644ca10c
+DRY-RUN ros2 launch launchers yolop_a3.launch.py deployment_root:=/home/control/aiformula_runtime/yolop_a3_v14_20261012 start_camera:=false start_lane_publisher:=false shadow:=false
+YOLOP  2026-12-21
+  [1] A3 V14
+  [2] VectorNav Threeway 37 (short segment)
+> DRY-RUN ros2 launch launchers yolop_a3.launch.py deployment_root:=/home/control/aiformula_runtime/yolop-20261221/models/threeway_37 start_camera:=false start_lane_publisher:=false shadow:=false device:=cuda score_threshold:=0.5 use_sim_time:=false
+2026-12-21T10:05:08+09:00

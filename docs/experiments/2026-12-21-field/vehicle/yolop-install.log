@@ -1,0 +1,268 @@
+Kit vectornav-a3.v1 45a6bc41f54307fa82744a836772f039ebbde1e46790214191238ea693ec62b5
+threeway_37 7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0 Short segment trial only
+Local file check only. No ROS or vehicle acceptance.
+A3 installed weights, launcher and runtime verified
+domain=0 profile=threeway_37 mode=warmup catalog=45a6bc41f54307fa82744a836772f039ebbde1e46790214191238ea693ec62b5
+/home/dependencies/ai-formula-python/yolop-a2/lib/python3.8/site-packages/torch/_utils.py:776: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+  return self.fget.__get__(instance, owner)()
+{
+  "profile": "threeway_37",
+  "weight": "7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0",
+  "device": "cuda",
+  "gpu": "Orin",
+  "torch": "2.0.0+nv23.05",
+  "tf32": false,
+  "repeats": 60,
+  "catalog": "45a6bc41f54307fa82744a836772f039ebbde1e46790214191238ea693ec62b5",
+  "models": {
+    "v14": {
+      "rows": [
+        {
+          "frame": 0,
+          "differing_pixels": 0,
+          "union": 5551,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "271a3eacfd3f2e905e48eae4da22396be87ba1566d1158d865ec443bf3c97ac8",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        },
+        {
+          "frame": 1,
+          "differing_pixels": 0,
+          "union": 5554,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "619052d7c591e37efe6b44727a5969bd9c0b6b2050e3202995069fe97563a403",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        },
+        {
+          "frame": 2,
+          "differing_pixels": 0,
+          "union": 3040,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "0a81a406bd82a9bbe48b4887d848a829ed87bb39d1c948ffcd10decbffe5a1f2",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        },
+        {
+          "frame": 3,
+          "differing_pixels": 0,
+          "union": 8214,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "10d19d0a5792a849871feccdad82ad95dfc06c9c032700d0214de39d3056d964",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        }
+      ],
+      "milliseconds": [
+        358.93114300006346,
+        358.0276119996597,
+        349.1897670000981,
+        362.1009150001555,
+        370.2511010001217,
+        366.3696430003256,
+        374.27867600035825,
+        368.55588099979286,
+        367.81919899976856,
+        371.1363000002166,
+        323.86735899990526,
+        524.264649000088,
+        746.1355329996877,
+        354.4857800002319,
+        380.47578500027157,
+        535.2816290001101,
+        503.9356180000141,
+        666.3798039999165,
+        655.0904720002109,
+        669.1184019996399,
+        655.0194989999909,
+        360.675146000176,
+        329.77838800024983,
+        324.67758499979027,
+        323.12335699998584,
+        315.06741199973476,
+        317.0692940002482,
+        319.30948399985937,
+        338.9582549998522,
+        313.0990029999339,
+        321.50736999983565,
+        324.00029899963556,
+        320.5301100001634,
+        316.637898999943,
+        324.7415259997979,
+        323.6801049997666,
+        318.38099400010833,
+        320.46217500010243,
+        324.20718499997747,
+        320.9205490002205,
+        317.8268130000106,
+        315.83869099995354,
+        327.99373199986803,
+        318.6131279999245,
+        319.7508400003244,
+        313.7851609999416,
+        325.24592100025984,
+        316.9517320002342,
+        322.43654100011554,
+        318.3035900001414,
+        323.88440000022456,
+        321.8763099998796,
+        322.21823400004723,
+        316.4128469998104,
+        322.064921999754,
+        323.79723300027763,
+        321.1370700000771,
+        318.6899980000817,
+        322.64678699993965,
+        320.65114400029415
+      ],
+      "startup_changed_pixels": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "p50_p95_p99_ms": [
+        323.8758795000649,
+        655.6549386001961,
+        700.6954257096593
+      ]
+    },
+    "threeway_37": {
+      "rows": [
+        {
+          "frame": 0,
+          "differing_pixels": 0,
+          "union": 6170,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "271a3eacfd3f2e905e48eae4da22396be87ba1566d1158d865ec443bf3c97ac8",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        },
+        {
+          "frame": 1,
+          "differing_pixels": 0,
+          "union": 5965,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "619052d7c591e37efe6b44727a5969bd9c0b6b2050e3202995069fe97563a403",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        },
+        {
+          "frame": 2,
+          "differing_pixels": 0,
+          "union": 6213,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "0a81a406bd82a9bbe48b4887d848a829ed87bb39d1c948ffcd10decbffe5a1f2",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        },
+        {
+          "frame": 3,
+          "differing_pixels": 0,
+          "union": 7831,
+          "obstacle": "2a589ae1f2fa2a6328223ff195a29c9244bec633dca49139f6f231e1d79c0eb2",
+          "overlay": "10d19d0a5792a849871feccdad82ad95dfc06c9c032700d0214de39d3056d964",
+          "objects": 0,
+          "payload": "5da70e49e3cb8916e710e43b9828dbb6a684115a1d7a1ba69769a6164093edbe",
+          "light": "unknown",
+          "red": 0
+        }
+      ],
+      "milliseconds": [
+        319.51894199983144,
+        315.1968699999088,
+        320.5108610000025,
+        321.59538699988843,
+        324.0321549997134,
+        320.4073410001911,
+        323.9747469997383,
+        321.56082799974683,
+        318.4561789998952,
+        316.82492499976433,
+        322.0512359998793,
+        320.5009430002974,
+        323.4251100002439,
+        319.3199050001567,
+        324.32457899994915,
+        322.31812000009086,
+        320.2644620000683,
+        312.77674700004354,
+        323.82492600027035,
+        319.7451269998055,
+        322.6023830002305,
+        315.6425459997081,
+        325.8218169999054,
+        323.29452000021774,
+        319.21254700000645,
+        320.5506759995842,
+        322.16858599986153,
+        320.5977819998225,
+        320.48738100002083,
+        315.4329459998735,
+        320.18968099964695,
+        321.2635519998912,
+        319.2080690000694,
+        314.1607060001661,
+        320.1623220002148,
+        328.82746200039037,
+        324.41847500012955,
+        312.33149900026547,
+        315.5469659996015,
+        318.30220399979225,
+        317.7338119999149,
+        314.00604999998905,
+        314.9341280000044,
+        317.9496550001204,
+        318.36610999971526,
+        311.55933100035327,
+        315.40386300002865,
+        318.14089099998455,
+        320.0634770000761,
+        320.56150000016714,
+        326.48282700029085,
+        319.4796299999325,
+        318.44662499997867,
+        317.7780719997827,
+        321.0152679998828,
+        323.8663780002753,
+        321.7131970000082,
+        317.8173700002844,
+        308.07772200023464,
+        307.70894800025417
+      ],
+      "startup_changed_pixels": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "p50_p95_p99_ms": [
+        320.11289950014543,
+        324.48864210011834,
+        327.44412735033166
+      ]
+    }
+  }
+}
+Kit vectornav-a3.v1 45a6bc41f54307fa82744a836772f039ebbde1e46790214191238ea693ec62b5
+threeway_37 7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0 Short segment trial only
+Local file check only. No ROS or vehicle acceptance.
+Installed /home/control/aiformula_runtime/yolop-20261221 A3 base /home/control/aiformula_runtime/yolop_a3_v14_20261012
+Kit vectornav-a3.v1 45a6bc41f54307fa82744a836772f039ebbde1e46790214191238ea693ec62b5
+threeway_37 7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0 Short segment trial only
+Local file check only. No ROS or vehicle acceptance.

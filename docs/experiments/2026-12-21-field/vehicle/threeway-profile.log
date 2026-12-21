@@ -1,0 +1,5 @@
+/home/dependencies/ai-formula-python/yolop-a2/lib/python3.8/site-packages/torch/_utils.py:776: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+  return self.fget.__get__(instance, owner)()
+torch.Size([1, 3, 640, 1152])
+{'transform': 3.7, 'backbone': 29.91, 'lane': 265.81, 'fpn': 1.23, 'rpn': 6.11, 'roi': 8.26, 'finish': 9.99}
+GPU Orin

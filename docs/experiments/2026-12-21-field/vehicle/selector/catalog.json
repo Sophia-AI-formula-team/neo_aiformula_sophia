@@ -1,0 +1,57 @@
+{
+  "schema": "vectornav-a3.v1",
+  "stock": "a411c983b661d6b26217019a968251c89a6b66c95400e4e7cb78f04a644ca10c",
+  "launcher": "ef0ad8093103772b97741965b91c99c638e21c55951392ebad2e943dc62af0bd",
+  "runtime": {
+    "__init__.py": "b500cbfd70fab128bc55691ad93e36def603c6b30b626967d6b11eae03f63d1c",
+    "color_semantics.py": "33d6588c95d8c99374fae86513e4bffbb0f69e3ed1684fa2b84f6c75765f60b1",
+    "contracts.py": "f89280d84f4fee1b1fdf86ba10ce5ae7d65821318d11c34291c0336feb8d1548",
+    "lane_processing.py": "8bf03027876ed57911315a7a1b7055b63f0f2f3034b48cd18d75dc726548f4b8",
+    "outputs.py": "8ae2ec7dae54e06ec9e280154999def559d8ca78e777b4861b54961f1c8d8d75",
+    "shared_fpn.py": "a43e88fe612ab0d271249bf2f636d2cae64efa44419d176ba347031e5e9e3c0c",
+    "shared_runtime.py": "d5d43a905b05c6a8f02721485025f9077cebf5c81b3fe3f8e69897ee3e53601d",
+    "traffic_light_policy.py": "8eb8fa7f0871d94946e59d15cd9e1ddf182c5238b1719005d024684fb0e982d6"
+  },
+  "contract": {
+    "version": 1,
+    "name": "a3_original_native",
+    "min_size": 640,
+    "max_size": 1280,
+    "size_divisible": 32,
+    "resize": "torch_bilinear",
+    "padding": "bottom_right_zero_normalized",
+    "normalize": "imagenet",
+    "restore": "torch_logits_crop_resize_align_corners_false",
+    "threshold": 0.5
+  },
+  "frozen_digest": "61209a29ea6bad2baee51c34e321ecd5d4ee36cdeb30dd1e00fc9f2ba1fb33f4",
+  "primary": "threeway_37",
+  "bundle": "field-20261221",
+  "profiles": {
+    "threeway_37": {
+      "weight": "7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0",
+      "role": "Short segment trial only",
+      "lane_tensors": 49,
+      "vehicle_topics": true,
+      "field_acceptance": false
+    }
+  },
+  "files": {
+    "field_contract.py": "b5cbe04388cfc1ab49f541f7974221ba96d815410319589a8fd760f39da87adf",
+    "long_context.py": "caa25cb1a1fb02ac7bc1bb2553a8da2f84c193e0a775d9e4ac9c561cec2c5b37",
+    "models/threeway_37/run_a3.py": "924319477892f7838c881d5fae481e802cf0f23286cf53ef75f329aefbbf14c0",
+    "models/threeway_37/upstream/YOLOP_A3_Deploy/weights/manifest.json": "74d151e6d80a2b40ee4299e78efe7e55de245bb1795b39ab47324d9a22c2c3f6",
+    "models/threeway_37/venv/bin/python3": "dc19a539f39d3cc5fb9d5598463fa71bb52402f8ff62b8d048947a1db89c4fff",
+    "perception.py": "c5b327c3ca7c05367249443c1a492da381a5336366c17d1412f19c2c2effd8b1",
+    "samples/index.json": "a9bfb8157af598b2316ff1197569d829a839149769bf19341aa1a176be42463e",
+    "samples/masks.npz": "1e906f2035c9aa46476eacc1eaa3f11371d8942d441bc71f161b92c3a21b05a5",
+    "samples/road0.png": "ab9cdbc891def0793a54d23e3d56acf2b911d296ca5668e342b8981ee048c736",
+    "samples/road1.png": "d27766f1b618ed47c0bc91223be68daee097c1b1496698c7ce4b75276c14b310",
+    "samples/road2.png": "c96defb898e9478fc7732c4bd4c1d123ec59d0fd1a8d78d7b75a73bc6ee84a87",
+    "samples/road3.png": "fd517304b1aa392fedf26b688b19512cabb96b869329cf5eee81f61740fbca52",
+    "vehicle_node.py": "c70432caaab93dd334ebccfc2a175468613fde1dfa7e8bf8354134c99556292e",
+    "YOLOP.desktop": "1b447a210129cac270685bc26cc2bce295e8a971a7409f2b2abcb477d047d018",
+    "yolop.launch": "1af4f6c54aff2a14c10842068bdbf78a2b83aea3ed63addb0800583b3a3e3d35",
+    "models/threeway_37/upstream/YOLOP_A3_Deploy/weights/shared_best.pth": "7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0"
+  }
+}

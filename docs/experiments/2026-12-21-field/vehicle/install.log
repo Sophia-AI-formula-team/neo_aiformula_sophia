@@ -1,0 +1,82 @@
+目标 /home/conceptws 底层 /home/workspace/install/setup.bash 旧版本 [PosixPath('/home/control/concept_v6275_ws'), PosixPath('/home/control/concept_1120_v6278_ws'), PosixPath('/home/control/concept_1121_ws'), PosixPath('/home/control/src/neo-concept-1121'), PosixPath('/home/control/src/neo-concept-v6275'), PosixPath('/home/control/src/neo-concept-1120-v6278'), PosixPath('/home/control/aiformula_runtime/concept-drive-fix-20261119-1603'), PosixPath('/home/control/aiformula_runtime/concept-field-1635'), PosixPath('/home/control/aiformula_runtime/concept-field-20261119'), PosixPath('/home/control/.local/share/concept-launcher')] 快捷方式 [PosixPath('/home/control/.local/bin/concept-live'), PosixPath('/home/control/.local/share/applications/Concept.desktop'), PosixPath('/home/control/.xdg-hidden/Desktop/Concept.desktop')]
+Starting >>> concept_vehicle_state
+--- stderr: concept_vehicle_state
+warning: build_py: byte-compiling is disabled, skipping.
+
+warning: install_lib: byte-compiling is disabled, skipping.
+
+---
+Finished <<< concept_vehicle_state [1.92s]
+Starting >>> concept_yolop
+--- stderr: concept_yolop
+warning: build_py: byte-compiling is disabled, skipping.
+
+warning: install_lib: byte-compiling is disabled, skipping.
+
+---
+Finished <<< concept_yolop [1.73s]
+Starting >>> motor_controller
+--- stderr: motor_controller
+warning: build_py: byte-compiling is disabled, skipping.
+
+warning: install_lib: byte-compiling is disabled, skipping.
+
+---
+Finished <<< motor_controller [1.80s]
+Starting >>> concept_control_gate
+--- stderr: concept_control_gate
+warning: build_py: byte-compiling is disabled, skipping.
+
+warning: install_lib: byte-compiling is disabled, skipping.
+
+---
+Finished <<< concept_control_gate [1.79s]
+Starting >>> concept_field
+--- stderr: concept_field
+warning: build_py: byte-compiling is disabled, skipping.
+
+warning: install_lib: byte-compiling is disabled, skipping.
+
+---
+Finished <<< concept_field [1.82s]
+
+Summary: 5 packages finished [9.66s]
+  5 packages had stderr output: concept_control_gate concept_field concept_vehicle_state concept_yolop motor_controller
+OK concept_field lib/python3.8/site-packages/concept_field/__init__.py
+OK motor_controller lib/python3.8/site-packages/motor_controller/__init__.py
+OK concept_yolop lib/python3.8/site-packages/concept_yolop/__init__.py
+OK concept_vehicle_state lib/python3.8/site-packages/concept_vehicle_state/__init__.py
+OK concept_control_gate lib/python3.8/site-packages/concept_control_gate/__init__.py
+OK 5 个包的安装位置、代码和配置
+OK 相机、IMU、车体描述和两套启动配置已解析，未启动 ROS 节点
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.285s
+
+OK
+OK concept_field lib/python3.8/site-packages/concept_field/__init__.py
+OK motor_controller lib/python3.8/site-packages/motor_controller/__init__.py
+OK concept_yolop lib/python3.8/site-packages/concept_yolop/__init__.py
+OK concept_vehicle_state lib/python3.8/site-packages/concept_vehicle_state/__init__.py
+OK concept_control_gate lib/python3.8/site-packages/concept_control_gate/__init__.py
+OK 5 个包的安装位置、代码和配置
+OK 相机、IMU、车体描述和两套启动配置已解析，未启动 ROS 节点
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.358s
+
+OK
+/home/conceptws/.venv/lib/python3.8/site-packages/torch/_utils.py:776: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+  return self.fget.__get__(instance, owner)()
+D19R synthetic input CUDA ms p50/p95 (30 frames) [95.2322925 99.9419307]
+构建检查通过，尚未清退旧版。

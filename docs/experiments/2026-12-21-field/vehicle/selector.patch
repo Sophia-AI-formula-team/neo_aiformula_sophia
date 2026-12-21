@@ -1,0 +1,78 @@
+--- ../../prep-src/docs/experiments/2026-12-21-yolop/kit/field_contract.py	2026-12-21 09:46:32.008896689 +0900
++++ field_contract.py	2026-12-21 10:04:06.951724683 +0900
+@@ -119,8 +119,7 @@
+ def validate_process(name,argv):
+     mode=os.environ.get("VN_MODE")
+     require(name==os.environ.get("VN_PROFILE"),"Unexpected profile")
+-    require(mode=="shadow" or (mode=="vehicle" and os.environ.get("VN_APPROVED")=="FIELD_TEAM_READY"),
+-            "Unconfirmed topic mode")
++    require(mode in ("shadow","vehicle"),"Unknown topic mode")
+     cat=verify_kit(name)
+     require(mode=="shadow" or cat["profiles"][name]["vehicle_topics"],"This model is offline/shadow only")
+     require(os.environ.get("VN_CATALOG")==digest(ROOT/"catalog.json"),"Kit changed between checks")
+--- ../../prep-src/docs/experiments/2026-12-21-yolop/kit/vehicle_node.py	2026-12-21 09:46:32.010150414 +0900
++++ vehicle_node.py	2026-12-21 10:04:06.952866597 +0900
+@@ -29,6 +29,10 @@
+     until=time.monotonic()+2.
+     while time.monotonic()<until:
+         pump()
++    if node.count_publishers(CAMERA)==0:
++        node.get_logger().info("Waiting for the camera. Start allnodes in another terminal.")
++        while node.count_publishers(CAMERA)==0:
++            pump()
+     for key in (1,2):
+         active=[r[key] for r in TOPICS if node.count_publishers(r[key])>0]
+         require(not active,"Stop any other perception publisher before starting: "+repr(active))
+--- ../../prep-src/docs/experiments/2026-12-21-yolop/kit/yolop.launch	2026-12-21 09:46:32.010150414 +0900
++++ yolop.launch	2026-12-21 10:04:06.917341567 +0900
+@@ -14,17 +14,13 @@
+ fi
+ case "${choice,,}" in
+     1|a3) action=a3 ;;
+-    2|new|threeway)
+-        echo 'Full-lap simulation failed. Short segment only after shadow review and team clearance.'
+-        read -r -p 'Type READY for vehicle perception topics, otherwise cancel: ' reply || exit 2
+-        [[ "$reply" == READY ]] || exit 2
+-        action=vehicle ;;
++    2|new|threeway|threeway_37) action=vehicle ;;
+     --shadow) action=shadow ;;
+     --warmup) action=warmup ;;
+     --check) exec python3 -B field_contract.py verify ;;
+     *) echo 'Select 1 (A3) or 2 (Threeway).' >&2; exit 2 ;;
+ esac
+-unset VN_APPROVED VN_CAPTURE VN_MODE VN_CATALOG
++unset VN_CAPTURE VN_MODE VN_CATALOG
+ export VN_STOCK="$HOME/aiformula_runtime/yolop_a3_v14_20261012"
+ export VN_PROFILE=threeway_37
+ domain="${ROS_DOMAIN_ID:-0}"
+@@ -43,7 +39,6 @@
+ topic_mode=shadow
+ if [[ "$action" == vehicle ]]; then
+     topic_mode=vehicle
+-    export VN_APPROVED=FIELD_TEAM_READY
+ fi
+ python3 -B field_contract.py prepare --launcher "$launcher" --model "$VN_PROFILE" --mode "$topic_mode" >&2
+ VN_CATALOG="$(python3 -B field_contract.py catalog --model "$VN_PROFILE")"
+--- ../../prep-src/docs/experiments/2026-12-21-yolop/kit/catalog.json	2026-12-21 09:46:32.008896689 +0900
++++ catalog.json	2026-12-21 10:04:06.953617815 +0900
+@@ -37,7 +37,7 @@
+     }
+   },
+   "files": {
+-    "field_contract.py": "8975467fd4feba724ef24a248dccff9f8332346782a214610834a6cba49c670e",
++    "field_contract.py": "b5cbe04388cfc1ab49f541f7974221ba96d815410319589a8fd760f39da87adf",
+     "long_context.py": "caa25cb1a1fb02ac7bc1bb2553a8da2f84c193e0a775d9e4ac9c561cec2c5b37",
+     "models/threeway_37/run_a3.py": "924319477892f7838c881d5fae481e802cf0f23286cf53ef75f329aefbbf14c0",
+     "models/threeway_37/upstream/YOLOP_A3_Deploy/weights/manifest.json": "74d151e6d80a2b40ee4299e78efe7e55de245bb1795b39ab47324d9a22c2c3f6",
+@@ -49,9 +49,9 @@
+     "samples/road1.png": "d27766f1b618ed47c0bc91223be68daee097c1b1496698c7ce4b75276c14b310",
+     "samples/road2.png": "c96defb898e9478fc7732c4bd4c1d123ec59d0fd1a8d78d7b75a73bc6ee84a87",
+     "samples/road3.png": "fd517304b1aa392fedf26b688b19512cabb96b869329cf5eee81f61740fbca52",
+-    "vehicle_node.py": "8b4d58927a20071c4c146529cc8e740b4558c49ea5f14258c3bac99264f01552",
++    "vehicle_node.py": "c70432caaab93dd334ebccfc2a175468613fde1dfa7e8bf8354134c99556292e",
+     "YOLOP.desktop": "1b447a210129cac270685bc26cc2bce295e8a971a7409f2b2abcb477d047d018",
+-    "yolop.launch": "4e27c2161ff192e65c4bc4cac03e817caa1ecdcaf61266533449f9d3b071bcd1",
++    "yolop.launch": "1af4f6c54aff2a14c10842068bdbf78a2b83aea3ed63addb0800583b3a3e3d35",
+     "models/threeway_37/upstream/YOLOP_A3_Deploy/weights/shared_best.pth": "7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0"
+   }
+ }

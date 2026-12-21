@@ -1,0 +1,34 @@
+2026-12-21T09:55:39+09:00
+bash: cannot set terminal process group (10072): Inappropriate ioctl for device
+bash: no job control in this shell
+yolop is /home/control/.local/bin/yolop
+yolop-launch is /home/control/.local/bin/yolop-launch
+concept-live is /home/control/.local/bin/concept-live
+/home/control/aiformula_runtime/yolop-20261221/yolop.launch
+Kit vectornav-a3.v1 45a6bc41f54307fa82744a836772f039ebbde1e46790214191238ea693ec62b5
+threeway_37 7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0 Short segment trial only
+Local file check only. No ROS or vehicle acceptance.
+YOLOP  2026-12-21
+  [1] A3 V14
+  [2] VectorNav Threeway 37 (short segment)
+> [Desktop Entry]
+Version=1.0
+Type=Application
+Name=YOLOP Perception
+Comment=Choose A3 V14 or VectorNav Threeway 37
+Exec=/home/control/.local/bin/yolop-launch
+Icon=utilities-terminal
+Terminal=true
+Categories=Utility;
+attributes:
+  metadata::trusted: true
+/home/control/aiformula_runtime/yolop_a3_v14_20261012/venv/lib/python3.8/site-packages/yolop_a3_runtime/__init__.py
+Arguments (pass arguments as '<name>:=<value>'):
+
+    'deployment_root':
+        no description given
+        (default: '/home/control/aiformula_runtime/yolop_a3_v14_20261012')
+
+    'start_camera':
+        no description given
+        (default: 'true')

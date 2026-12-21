@@ -1,0 +1,20 @@
+2026-12-21T10:04:54+09:00
+Kit vectornav-a3.v1 4c65709912f4c4f6ec244d7ee27b6f1340fb442556922da5979d83e228e23a11
+threeway_37 7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0 Short segment trial only
+Local file check only. No ROS or vehicle acceptance.
+camera wait passed
+YOLOP  2026-12-21
+  [1] A3 V14
+  [2] VectorNav Threeway 37 (short segment)
+> A3 V14 a411c983b661d6b26217019a968251c89a6b66c95400e4e7cb78f04a644ca10c
+DRY-RUN ros2 launch launchers yolop_a3.launch.py deployment_root:=/home/control/aiformula_runtime/yolop_a3_v14_20261012 start_camera:=false start_lane_publisher:=false shadow:=false
+A3 installed weights, launcher and runtime verified
+domain=0 profile=threeway_37 mode=a3 catalog=4c65709912f4c4f6ec244d7ee27b6f1340fb442556922da5979d83e228e23a11
+DRY-RUN ros2 launch launchers yolop_a3.launch.py deployment_root:=/home/control/aiformula_runtime/.selector-71kvkq/models/threeway_37 start_camera:=false start_lane_publisher:=false shadow:=true device:=cuda score_threshold:=0.5 use_sim_time:=false
+YOLOP  2026-12-21
+  [1] A3 V14
+  [2] VectorNav Threeway 37 (short segment)
+> A3 installed weights, launcher and runtime verified
+domain=0 profile=threeway_37 mode=vehicle catalog=4c65709912f4c4f6ec244d7ee27b6f1340fb442556922da5979d83e228e23a11
+DRY-RUN ros2 launch launchers yolop_a3.launch.py deployment_root:=/home/control/aiformula_runtime/.selector-71kvkq/models/threeway_37 start_camera:=false start_lane_publisher:=false shadow:=false device:=cuda score_threshold:=0.5 use_sim_time:=false
+2026-12-21T10:04:59+09:00
