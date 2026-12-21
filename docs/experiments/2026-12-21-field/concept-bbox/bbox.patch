@@ -1,0 +1,94 @@
+--- a/src/concept_field/concept_field/drive.py
++++ b/src/concept_field/concept_field/drive.py
+@@ -16,7 +16,7 @@
+ from concept_yolop.geometry import HONDA,CALIBRATED
+ from .control import FieldController,Decision,motion,MAX_CAPTURE_AGE
+ from .perception import pixel
+-from .overlay import annotate
++from .overlay import annotate,raw_detections
+ 
+ VIEW_TOPIC='/concept/view/camera/compressed'
+ 
+@@ -226,10 +226,14 @@
+                               prepare=tm.get('decode_and_projection'),codec=(stamp_now-started)/1e6,
+                               transfer=started/1e6-tm.get('local_send_monotonic_ms',started/1e6),
+                               planning=(end-stamp_now)/1e6,request=(issued-ns)/1e6))
++        raw=()
++        if self.settings.measure_only:
++            raw=raw_detections(frame)
++            audit['raw_detections']=raw
+         self.decisions.publish(String(data=json.dumps(audit,default=lambda v:v.tolist(),separators=(',',':'),allow_nan=False)))
+         if self.overlay.get_subscription_count() or self.input_view.get_subscription_count():
+             with self.ready:
+-                self.pending=(out.header.stamp,frame_id,frame,d)
++                self.pending=(out.header.stamp,frame_id,frame,d,raw)
+                 self.ready.notify()
+ 
+     def pause_invalid(self,why):
+@@ -248,7 +252,7 @@
+                 self.ready.wait_for(lambda:self.pending is not None or self.done)
+                 if self.done:
+                     return
+-                stamp,frame_id,frame,d=self.pending
++                stamp,frame_id,frame,d,raw=self.pending
+                 self.pending=None
+             try:
+                 if self.input_view.get_subscription_count():
+@@ -258,7 +262,7 @@
+                         image.header.stamp,image.header.frame_id=stamp,frame_id
+                         image.format='jpeg';image.data=data.tobytes()
+                         self.input_view.publish(image)
+-                image=annotate(frame,d,self.profile)
++                image=annotate(frame,d,self.profile,raw)
+                 ok,b=cv2.imencode('.jpg',image,[cv2.IMWRITE_JPEG_QUALITY,82])
+                 if ok and not self.done:
+                     msg=CompressedImage()
+--- a/src/concept_field/concept_field/overlay.py
++++ b/src/concept_field/concept_field/overlay.py
+@@ -17,7 +17,39 @@
+         cv2.polylines(im,[arr],False,color,width,cv2.LINE_AA)
+ 
+ 
+-def annotate(frame,d,profile):
++def raw_detections(frame):
++    """Detector output before tracking or ground filtering, in input pixels."""
++    rows=[]
++    for box,label,score in zip(frame.get('boxes',()),frame.get('labels',()),frame.get('scores',())):
++        try:
++            a,b,x,y=map(float,box)
++            k=int(label)
++            prob=float(score)
++        except (TypeError,ValueError,OverflowError):
++            continue
++        if x>a and y>b and 0<prob<=1 and np.isfinite([a,b,x,y]).all():
++            rows.append(dict(class_id=k,score=prob,xyxy=[a,b,x,y]))
++    return rows
++
++
++def draw_raw(im,rows):
++    h,w=im.shape[:2]
++    names={1:'person',3:'car',10:'light',91:'cone'}
++    for row in sorted(rows,key=lambda r:r['score']):
++        a,b,x,y=map(round,row['xyxy'])
++        a,b,x,y=max(a,0),max(b,0),min(x,w-1),min(y,h-1)
++        if x<a or y<b:continue
++        k=row['class_id']
++        label='RAW %s %.2f'%(names.get(k,str(k)),row['score'])
++        width=cv2.getTextSize(label,0,.42,1)[0][0]
++        u=min(a,w-width-6)
++        v=b-4 if b>=18 else b+14
++        cv2.rectangle(im,(a,b),(x,y),TEAL,2,cv2.LINE_AA)
++        cv2.rectangle(im,(u,v-13),(u+width+5,v+3),(29,37,40),-1)
++        cv2.putText(im,label,(u+2,v),0,.42,TEAL,1,cv2.LINE_AA)
++
++
++def annotate(frame,d,profile,raw=()):
+     im=frame['bgr'].copy()
+     tint=cv2.addWeighted(im,.64,np.full_like(im,FILL),.36,0.)
+     cv2.copyTo(tint,frame['road'].view(np.uint8),im)
+@@ -100,4 +132,5 @@
+         cv2.rectangle(im,(8,8),(120,32),(29,37,40),-1)
+         cv2.putText(im,'#%02d   %d/%d'%(d.report['selected'],d.report['feasible'],d.report['total']),
+                     (15,25),0,.46,(250,249,242),1,cv2.LINE_AA)
++    if raw:draw_raw(im,raw)
+     return im
