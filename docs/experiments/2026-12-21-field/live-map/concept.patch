@@ -1,0 +1,397 @@
+diff -ruN -x __pycache__ base/concept_field/concept_field/cycle.py src/concept_field/concept_field/cycle.py
+--- base/concept_field/concept_field/cycle.py	2026-12-21 13:28:15.183733430 +0900
++++ src/concept_field/concept_field/cycle.py	2026-12-21 13:52:13.421686482 +0900
+@@ -22,11 +22,23 @@
+             self.follow=ThreePointLYA(settings.lya_max)
+         laps.init()
+         self.reset()
++    def inherit_map(self,old):
++        # The survey owns geometry and lap records only. Never reuse an
++        # actuator request, local obstacle filter or planner after a stop.
++        m=old.local.memory
++        m.response=self.ctrl.response
++        m.proposal=None
++        m.weight=0.
++        m.audit.update(alpha=0.)
++        self.ctrl.local.memory=m
++
+     def reset(self):
+         # 停车必须立刻返回。每个实例只在初始化读模型，复位不再触碰磁盘。
+         if hasattr(self,'pristine'):
++            old=self.ctrl
+             self.ctrl,self.traction,self.contact=copy.deepcopy(self.pristine)
+-            self.pace=self.last=self.last_aux=None
++            self.inherit_map(old)
++            self.last=self.last_aux=None
+             self.enabled=False
+             return
+         self.ctrl=c=FieldController('C',self.limit)
+@@ -66,7 +78,6 @@
+             return Decision('processing_fault')
+     def _step(self,stamp,now,state,bgr,road,lane,det):
+         # 由外部驱动在提交时再次核对原始图像戳，不得给本帧补写新时间。
+-        if self.settings.measure_only:return Decision("manual_measurement_only")
+         feed=motion(state,now)
+         if self.last is not None and stamp<=self.last:return self.stop('invalid_order')
+         if not 0<=now-stamp<=260_000_000:return self.stop('camera_expired')
+@@ -77,6 +88,12 @@
+         c=self.ctrl;m=c.response;memory=c.local.memory
+         v,w=feed
+         if not (math.isfinite(v) and math.isfinite(w)):return self.stop('bad_motion')
++        if self.settings.measure_only:
++            # Only extract the visible road. No planner or actuator request.
++            if -.15<=v<=self.limit+.5 and abs(w)<=1.35:
++                c.local.get(stamp*1e-9,road,lane,bgr,v,w)
++                if hasattr(memory,'view'):observe(memory,None)
++            return Decision('manual_measurement_only')
+         m.observe(state,now)
+         # 试车器的训练刻度为 100 ms。摄像头更快时，规划仍逐帧执行。
+         elapsed=(stamp-self.last_aux)*1e-9 if self.last_aux is not None else None
+diff -ruN -x __pycache__ base/concept_field/concept_field/drive.py src/concept_field/concept_field/drive.py
+--- base/concept_field/concept_field/drive.py	2026-12-21 13:28:15.183733430 +0900
++++ src/concept_field/concept_field/drive.py	2026-12-21 13:52:13.455103518 +0900
+@@ -100,9 +100,14 @@
+         self.cmd=self.create_publisher(TwistStamped,'/concept/auto_cmd',1)
+         self.decisions=self.create_publisher(String,'/concept/decision',5)
+         qos=QoSProfile(depth=1,reliability=QoSReliabilityPolicy.BEST_EFFORT)
++        self.lap_pub=self.create_publisher(String,'/concept/view/lap_map',qos)
+         self.input_view=self.create_publisher(CompressedImage,"/concept/view/input/compressed",qos)
+         self.overlay=self.create_publisher(CompressedImage,VIEW_TOPIC,qos)
+-        self.create_subscription(String,'/concept/vehicle_state',self.on_state,1)
++        from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
++        self.state_group=MutuallyExclusiveCallbackGroup()
++        self.create_subscription(String,'/concept/vehicle_state',self.on_state,1,callback_group=self.state_group)
++        self.trail=deque(maxlen=4000)
++        self.map_at=-math.inf
+         self.inline=self.declare_parameter('inline_vision',False).value
+         self.guard=RLock()
+         if not self.inline:
+@@ -147,7 +152,11 @@
+                 updated=Settings(**data['settings'])
+                 if self.auto_active:raise ValueError('settings_changed_while_driving')
+                 if updated!=self.settings:
++                    old=self.cycle
+                     self.cycle=FieldCycle(updated)
++                    self.cycle.inherit_map(old.ctrl)
++                    self.cycle.odom=old.odom
++                    self.cycle.pace=old.pace
+                     self.speed=updated.flying
+                     self.settings=updated
+                 self.config_id=data.get('config_id','')
+@@ -157,7 +166,7 @@
+             self.error(exc)
+ 
+     def on_state(self,msg):
+-        with self.guard:self._state(msg)
++        self._state(msg)
+ 
+     def _state(self,msg):
+         try:
+@@ -223,10 +232,11 @@
+             return
+         self.last_stamp=ns
+         age=(entry-ns)*1.e-9
++        state=self.state
+         feed=None
+         stamp_now=time.monotonic_ns()
+         try:
+-            feed=motion(self.state,entry)
++            feed=motion(state,entry)
+             if profile not in (HONDA,CALIBRATED):
+                 d=Decision('geometry_unverified')
+             elif not 0<=age<=MAX_CAPTURE_AGE:
+@@ -237,7 +247,7 @@
+                 # 原图信息缺失或没有空间对比度，S 也必须停。
+                 d=Decision('image_blank')
+             else:
+-                d=self.cycle.step(ns,entry,self.state,frame['bgr'],frame['road'],frame['lane'],frame)
++                d=self.cycle.step(ns,entry,state,frame['bgr'],frame['road'],frame['lane'],frame)
+                 if d.reason=='processing_fault':self.error(self.cycle.fault)
+             if d.reason in ('geometry_unverified','camera_expired','state_unavailable','image_blank'):
+                 self.cycle.stop(d.reason)
+@@ -315,7 +325,7 @@
+                    image_frame=frame_id,geometry=profile,reason=d.reason,requested=[d.speed,d.yaw],
+                    observed=feed,stop_m=d.stop,reference=d.points,tracking=d.report,
+                    raw_spatial_std=tm.get('raw_spatial_std'),
+-                   wheel_ns=(self.state or {}).get('wheel_source_ns'),gyro_ns=(self.state or {}).get('gyro_source_ns'),
++                   wheel_ns=(state or {}).get('wheel_source_ns'),gyro_ns=(state or {}).get('gyro_source_ns'),
+                    near_margin_m=road.near_margin if road else None,
+                    repaired_rows=road.repaired if road else (),
+                    blocking=[[o.kind,o.x,o.y,o.age,o.score] for o in d.blockers],
+@@ -327,11 +337,57 @@
+         if self.settings.measure_only:
+             audit['raw_detections']=raw_detections(frame)  # offline diagnostics only
+         self.decisions.publish(String(data=json.dumps(audit,default=lambda v:v.tolist(),separators=(',',':'),allow_nan=False)))
++        # Map data stays off the controller's /decision stream.
++        if time.monotonic()-self.map_at>=.20 and self.lap_pub.get_subscription_count():
++            self.map_at=time.monotonic()
++            try:
++                view=self.lap_view(d)
++                view['capture_ns']=ns
++                self.lap_pub.publish(String(data=json.dumps(view,separators=(',',':'),allow_nan=False)))
++            except Exception as exc:self.error(exc)
+         if self.overlay.get_subscription_count() or self.input_view.get_subscription_count():
+             with self.ready:
+                 self.pending=(out.header.stamp,frame_id,frame,d)
+                 self.ready.notify()
+ 
++    def lap_view(self,d=None):
++        m=self.cycle.ctrl.local.memory
++        x,y=map(float,m.xy)
++        if not self.trail or math.hypot(x-self.trail[-1][0],y-self.trail[-1][1])>=.12:
++            self.trail.append((x,y,int(self.auto_active)))
++        history=m.history
++        # Cross sections are effective widths after body and uncertainty
++        # margins. False support marks a break, never bridge it with a lane.
++        sections=[];reference=[];pace=[];phase=None
++        if m.map is None:
++            rows=history[::max(1,(len(history)+299)//300)]
++            if rows and rows[-1] is not history[-1]:rows.append(history[-1])
++            if rows:
++                a=np.asarray(rows)
++                side=np.stack([-np.sin(a[:,3]),np.cos(a[:,3])],axis=1)
++                valid=np.r_[True,np.diff(a[:,0])<np.maximum(3.,a[1:,4:6].mean(1))]
++                sections=np.column_stack((a[:,1:3],side,a[:,4:6].clip(0),valid)).round(3).tolist()
++        else:
++            track=m.map
++            div=track['center']
++            sections=np.column_stack((div,track['normal'],track['widths'].clip(0),track['paired'])).round(3).tolist()
++            reference=(div+track['normal']*track['line'][:,None]).round(3).tolist()
++            pace=np.asarray(m.plan['pace']).round(2).tolist()
++            phase=float(m.phase/m.length)
++        trail=list(self.trail)
++        sampled=trail[::max(1,(len(trail)+399)//400)]
++        if sampled[-1] is not trail[-1]:sampled.append(trail[-1])
++        report=getattr(d,'report',None) or {}
++        near=report['paths'][report['choice']] if report.get('paths') and d.speed>0 else []
++        objects=[[round(float(o.x),2),round(float(o.y),2)] for o in getattr(d,'seen',()) if o.age<.25]
++        return dict(x=x,y=y,yaw=float(m.yaw),distance=float(m.distance),phase=phase,
++                    length=float(m.length) if m.map is not None else None,
++                    gaps=getattr(m,'gaps_seen',0),version=m.version,match=m.audit.get('match'),
++                    stage='error' if m.failed or m.fault else 'closed' if m.map is not None else
++                          'solving' if m.pending is not None else 'collect',
++                    trail=np.asarray(sampled).round(3).tolist(),sections=sections,reference=reference,
++                    pace=pace,near=near,objects=objects,auto=self.auto_active)
++
+     def pause_invalid(self,why):
+         if not self.auto_active:return
+         from std_srvs.srv import Trigger
+@@ -394,16 +450,29 @@
+             from rclpy.executors import MultiThreadedExecutor
+             # 两个 ROS 节点在一个进程中。相机回调串行，独立的电机与门控进程保持原样。
+             camera=node.camera=CameraNode(frame_consumer=node.on_observation)
++            # The camera owns a dedicated wait set. The planner lock no
++            # longer blocks wheel/IMU arrival or image dispatch.
++            from rclpy.executors import SingleThreadedExecutor
++            vision=SingleThreadedExecutor()
++            vision.add_node(camera)
++            def spin_camera():
++                while rclpy.ok() and not node.done:
++                    vision.spin_once(timeout_sec=.05)
++            worker=Thread(target=spin_camera,name='zed-inference',daemon=True)
++            worker.start()
+             executor=MultiThreadedExecutor(num_threads=2)
+             executor.add_node(node)
+-            executor.add_node(camera)
+             executor.spin()
+         else:rclpy.spin(node)
+     except KeyboardInterrupt:
+         pass
+     finally:
+         if executor is not None:executor.shutdown()
+-        if camera is not None:camera.destroy_node()
++        if camera is not None:
++            node.done=True
++            if 'worker' in locals():worker.join()
++            if 'vision' in locals():vision.shutdown()
++            camera.destroy_node()
+         node.destroy_node()
+         if rclpy.ok():
+             rclpy.shutdown()
+diff -ruN -x __pycache__ base/concept_field/concept_field/panel.py src/concept_field/concept_field/panel.py
+--- base/concept_field/concept_field/panel.py	2026-12-21 13:20:21.496534521 +0900
++++ src/concept_field/concept_field/panel.py	2026-12-21 13:52:13.456966624 +0900
+@@ -96,6 +96,111 @@
+     return '–' if v is None or not math.isfinite(v) else ('%.0f'%v)+suffix
+ 
+ 
++class LapView(W.QWidget):
++    def __init__(self):
++        super().__init__()
++        self.data={}
++        self.updated=-math.inf
++        self.expire=C.QTimer(self)
++        self.expire.timeout.connect(self.check_age)
++        self.expire.start(250)
++        self.setMinimumWidth(170)
++        self.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Ignored)
++        self.setToolTip('蓝色自动 · 橙色手柄/暂停 · 灰色分隔线 · 绿色闭环参考。单击保存 PNG')
++    def check_age(self):
++        if self.data and .55<time.monotonic()-self.updated<1.5:self.update()
++    def mousePressEvent(self,event):
++        if event.button()==C.Qt.LeftButton and self.data:self.save_map()
++    def save_map(self):
++        try:
++            directory=Path.home()/'concept-field'/'maps'
++            directory.mkdir(parents=True,exist_ok=True)
++            file=directory/time.strftime('lap-%Y%m%d-%H%M%S.png')
++            if self.grab().save(str(file)):
++                W.QToolTip.showText(self.mapToGlobal(self.rect().center()),str(file),self)
++        except OSError:pass
++    def paintEvent(self,event):
++        p=G.QPainter(self)
++        p.setRenderHint(G.QPainter.Antialiasing)
++        w,h=self.width(),self.height()
++        p.fillRect(self.rect(),G.QColor('#091420'))
++        p.setFont(G.QFont('Sans',9))
++        p.setPen(G.QColor('#e3f1ff'))
++        p.drawText(9,19,'累计赛道  ·  点击保存')
++        d=self.data
++        if not d or h<105:
++            p.end();return
++        status={'collect':'采集中','solving':'闭环求解','closed':'已闭合','error':'建图异常'}.get(d['stage'],'待定')
++        fresh=time.monotonic()-self.updated<.55
++        if not fresh:status='画面暂停'
++        p.drawText(9,38,'%s  %.1f m'%(status,d['distance']))
++        rows=d['sections'];ref=d['reference']
++        yaw=d['yaw'];co=math.cos(yaw);si=math.sin(yaw)
++        def world(z):return [d['x']+co*z[0]-si*z[1],d['y']+si*z[0]+co*z[1]]
++        near=list(map(world,d['near'])) if fresh else []
++        left=[[x+u*l,y+v*l] for x,y,u,v,r,l,k in rows]
++        right=[[x-u*r,y-v*r] for x,y,u,v,r,l,k in rows]
++        pts=d['trail']+left+right+ref+near+[[d['x'],d['y']]]
++        x,y=[a[0] for a in pts],[a[1] for a in pts]
++        minx,maxx,miny,maxy=min(x),max(x),min(y),max(y)
++        bottom=85 if ref and h>240 else 53
++        scale=min(max(1,h-66-bottom)/max(5.,maxx-minx),(w-28)/max(5.,maxy-miny))
++        def point(a):
++            return C.QPointF(w*.5+scale*((maxy+miny)*.5-a[1]),(h+42-bottom)*.5+scale*((maxx+minx)*.5-a[0]))
++        def pen(c,size):p.setPen(G.QPen(G.QColor(c),size))
++        def path(line,c,size):
++            if len(line)>1:
++                pen(c,size);p.drawPolyline(G.QPolygonF([point(a) for a in line]))
++        def arrow(a,b,c,size):
++            u,v=point(a),point(b)
++            if u==v:return
++            p.save();p.translate(v)
++            p.rotate(math.degrees(math.atan2(v.y()-u.y(),v.x()-u.x())))
++            pen(c,1.5)
++            p.drawPolyline(G.QPolygonF([C.QPointF(-size,-size*.6),C.QPointF(0,0),C.QPointF(-size,size*.6)]))
++            p.restore()
++        # Fill only consecutive supported cross sections, in metres.
++        for i in range(0 if ref else 1,len(rows)):
++            if not rows[i][6] or (ref and not rows[i-1][6]):continue
++            for edge,color in ((left,'#184659'),(right,'#193754')):
++                p.setBrush(G.QColor(color));pen(color,1.)
++                p.drawPolygon(G.QPolygonF([point(t) for t in (rows[i-1],edge[i-1],edge[i],rows[i])]))
++            pen('#829dab',.9);p.drawLine(point(rows[i-1]),point(rows[i]))
++        p.setBrush(C.Qt.NoBrush)
++        for a,b in zip(d['trail'],d['trail'][1:]):
++            pen('#64bdff' if b[2] else '#ffb356',1.7)
++            p.drawLine(point(a),point(b))
++        if ref:
++            for i in range(len(ref)):
++                if rows[i][6] and rows[i-1][6]:
++                    path([ref[i-1],ref[i]],'#65e6a9',2.1)
++                    if i%max(1,len(ref)//7)==0:arrow(ref[i-1],ref[i],'#65e6a9',4)
++        if near:
++            path(near,'#ff82dc',2.6)
++            if len(near)>1:arrow(near[-2],near[-1],'#ff82dc',5)
++        if fresh:
++            pen('#ff7467',2.6)
++            for z in d['objects']:p.drawPoint(point(world(z)))
++        pen('#ffffff',1.5)
++        p.drawEllipse(point(d['trail'][0]),3.,3.)
++        p.save();p.translate(point((d['x'],d['y'])));p.rotate(-math.degrees(yaw))
++        p.setBrush(G.QColor('#55dcbd' if fresh else '#728396'))
++        p.drawPolygon(G.QPolygonF([C.QPointF(0,-8),C.QPointF(-5,6),C.QPointF(0,3),C.QPointF(5,6)]))
++        p.restore()
++        if ref and h>240 and d['pace']:
++            pace=d['pace'];peak=max(.01,max(pace))
++            def loc(i,v):return C.QPointF(9+(w-18)*i/len(pace),h-53-18*v/peak)
++            pen('#65e6a9',1.4);p.drawPolyline(G.QPolygonF([loc(i,v) for i,v in enumerate(pace)]))
++            j=int(d['phase']*len(pace))%len(pace)
++            pen('#ffffff',2.);p.drawLine(loc(j,0),loc(j,peak))
++            p.drawText(8,h-76,'整圈规划 %.1f m  %.2f m/s'%(d['length'],pace[j]))
++        pen('#dcedfc',1)
++        p.drawText(8,h-36,'蓝 自动 / 橙 手动·暂停')
++        p.drawText(8,h-20,'绿 整圈 / 粉 当前选线')
++        p.drawText(8,h-5,('匹配 %.0f%%'%(100*d['match']) if fresh and d.get('match') is not None else '等待匹配')+'  缺段 %d'%d['gaps'])
++        p.end()
++
++
+ class FieldPanel(W.QWidget):
+     def __init__(self,node):
+         super().__init__()
+@@ -132,6 +237,7 @@
+         node.create_subscription(String,'/concept/vehicle_state',self.motion,2)
+         node.create_subscription(String,'/concept/decision',self.plan,4)
+         node.create_subscription(String,'/concept/field/vision_status',self.vision_status,3)
++        node.create_subscription(String,'/concept/view/lap_map',self.map_update,QoSProfile(depth=1,reliability=QoSReliabilityPolicy.BEST_EFFORT))
+         node.create_subscription(CompressedImage,CAMERA_TOPIC,self.image,QoSProfile(depth=1,reliability=QoSReliabilityPolicy.BEST_EFFORT))
+         self.design()
+         self.timer=C.QTimer(self)
+@@ -192,7 +298,14 @@
+         self.camera.setAlignment(C.Qt.AlignCenter)
+         self.camera.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Ignored)
+         self.camera.setStyleSheet('background:#091420;color:#9db1c7;border-radius:8px;font-size:16px;')
+-        view.addWidget(self.camera,1)
++        views=W.QSplitter(C.Qt.Horizontal)
++        views.setChildrenCollapsible(False)
++        views.setHandleWidth(7)
++        views.addWidget(self.camera)
++        self.lap_view=LapView()
++        views.addWidget(self.lap_view)
++        views.setSizes([490,285])
++        view.addWidget(views,1)
+         leg=row()
+         leg.addWidget(label('蓝色  当前车道',13,'#80beff'))
+         leg.addWidget(label('橙色  标线',13,'#ffbb67'))
+@@ -339,6 +452,16 @@
+         self.state_at=time.monotonic()
+         self.audit.write('state',s)
+ 
++    def map_update(self,msg):
++        previous=self.lap_view.data.get('version',0)
++        data=json.loads(msg.data)
++        self.lap_view.data=data
++        self.lap_view.updated=time.monotonic()
++        self.lap_view.update()
++        if previous<data['version']:
++            C.QTimer.singleShot(0,self.lap_view.save_map)
++        self.audit.write('lap_map',data)
++
+     def plan(self,msg):
+         self.decision=json.loads(msg.data)
+         self.decision_at=time.monotonic()
+diff -ruN -x __pycache__ base/concept_field/concept_field/recorder.py src/concept_field/concept_field/recorder.py
+--- base/concept_field/concept_field/recorder.py	2026-12-21 13:37:20.422032168 +0900
++++ src/concept_field/concept_field/recorder.py	2026-12-21 13:52:13.456143326 +0900
+@@ -25,7 +25,7 @@
+     DECISION_TOPIC, CAMERA_TOPIC, TRIPLET_TOPIC, '/concept/vehicle_state', '/concept/auto_cmd', '/concept/field/operator',
+     '/concept/gate/status', '/concept/gate/estop', '/concept/internal/motor_cmd',
+     '/concept/internal/motor_can', '/aiformula_sensing/vehicle_info',
+-    '/concept/record/reference_signal',
++    '/concept/record/reference_signal','/concept/view/lap_map','/concept/view/lap_map',
+     '/concept/replay/reference_signal', '/aiformula_control/joy_node/joy',
+     '/concept/field/processed_point_a','/concept/field/processed_point_b','/concept/field/processed_point_c',
+     '/concept/lya/raw','/concept/lya/filtered_lane_pose','/concept/lya/filtered_omega_t',
+diff -ruN -x __pycache__ base/concept_field/concept_field/road_memory.py src/concept_field/concept_field/road_memory.py
+--- base/concept_field/concept_field/road_memory.py	2026-12-21 09:53:51.793184270 +0900
++++ src/concept_field/concept_field/road_memory.py	2026-12-21 13:52:13.422054829 +0900
+@@ -204,6 +204,15 @@
+         turn_max=min(.332,.105*self.cap)*float(m.gain[1])
+         radius=speed_max/max(.01,turn_max)
+         from .perception import BODY_W
++        if self.memory.last_t is not None and t-self.memory.last_t>.30:
++            # No extrapolation across missing measurements. Reacquire
++            # local support before reusing any map preference.
++            self.memory.last_t=None
++            self.memory.previous=None
++            self.memory.proposal=None
++            self.memory.weight=0.
++            self.memory.crossing=None
++            self.memory.gaps_seen=getattr(self.memory,'gaps_seen',0)+1
+         self.memory.push(t,speed,yaw,self.stats,BODY_W,radius)
+         if why=='ok':
+             p=self.memory.guide(p,self.stats,BODY_W)

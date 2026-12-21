@@ -1,0 +1,65 @@
+diff -ruN -x __pycache__ pad/base/bridge.py pad/new/bridge.py
+--- pad/base/bridge.py	2026-12-21 13:48:57.614358178 +0900
++++ pad/new/bridge.py	2026-12-21 13:48:57.639926646 +0900
+@@ -105,7 +105,7 @@
+             print('neutral confirmed:',self.topic,flush=True)
+         if self.concept and idle_axes(axes):
+             axes[1],axes[2],axes[3],axes[5]=0.,1.,0.,1.
+-        if (axes,buttons)!=self.previous or now-self.sent>=.045:
++        if (axes,buttons)!=self.previous or now-self.sent>=(.018 if self.concept else .045):
+             self.publish(axes,buttons)
+         return b'L' if self.live else b'T'
+ 
+diff -ruN -x __pycache__ pad/base/link.py pad/new/link.py
+--- pad/base/link.py	2026-12-21 13:48:57.612358182 +0900
++++ pad/new/link.py	2026-12-21 13:48:57.639543074 +0900
+@@ -28,6 +28,8 @@
+     s.settimeout(.008)
+     token=secrets.token_bytes(16)
+     issued=CLOCK()
++    prior=None
++    prior_at=0.
+     last=seq=count=0
+     state='WAIT'
+     while True:
+@@ -36,20 +38,24 @@
+         now=CLOCK()
+         if bridge: bridge.tick(now)
+         if last and now-last>.10:
+-            print('TIMEOUT: input cleared',flush=True)
++            print('TIMEOUT: input cleared gap_ms=%.1f seq=%d'%((now-last)*1000,seq),flush=True)
+             token=secrets.token_bytes(16)
++            prior=None
++            issued=now
+             last=seq=0
+             state='WAIT'
+         if not data or addr[0]!=PC: continue
+         msg=unpack(data)
+         if not msg or msg[0]!=b'D': continue
+         _,nonce,n,stamp,connected,*values=msg
+-        if nonce!=token or now-issued>.075:
+-            if now-issued>.075:
+-                token=secrets.token_bytes(16)
+-                issued=now
++        # Renew before expiry. A lost challenge does not invalidate the
++        # previous grant early. Each grant retains its own 75 ms lifetime.
++        if now-issued>=.045:
++            prior,prior_at=token,issued
++            token,issued=secrets.token_bytes(16),now
++        if nonce!=token:
+             s.sendto(pack(b'C',token,n,stamp,0,*blank()),addr)
+-            continue
++            if nonce!=prior or now-prior_at>.075:continue
+         if n<=seq or connected not in (0,1) or values[8]>8191: continue
+         seq,last=n,now
+         count+=1
+@@ -58,7 +64,8 @@
+             print(label,'received',count,'seq',seq,flush=True)
+         state=label
+         kind=bridge.accept(now,values if connected else None) if bridge else b'A'
+-        s.sendto(pack(kind,token,n,stamp,connected,*(values if connected else blank())),addr)
++        if nonce==token:
++            s.sendto(pack(kind,token,n,stamp,connected,*(values if connected else blank())),addr)
+ 
+ def find_pad():
+     for d in Path('/sys/class/input').glob('js*'):

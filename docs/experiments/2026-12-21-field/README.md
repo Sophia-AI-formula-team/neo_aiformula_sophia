@@ -90,3 +90,7 @@
 ### 13:39 Concept 自动录包
 
 [冲突时间线、独立录制话题、装车与隔离复测](record-mirror/README.md)
+
+### 13:47–13:56 Concept 实时地图与延迟
+
+[实车回放、UDP 和车端补丁、分阶段延迟及同帧对比](live-map/README.md)
