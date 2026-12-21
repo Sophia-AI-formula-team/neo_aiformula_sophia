@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eo pipefail
+umask 077
+cd "$(dirname "$0")"
+[[ "$#" == 0 ]] || { echo "请从 GUI 选择版本，不接受启动参数";exit 2; }
+unset FIELD_LIVE_REQUEST CONCEPT_LAUNCH_UI CONCEPT_BENCH_EPOCH_NS CONCEPT_REPLAY_CAN_TRACE FIELD_BENCH_SCREEN FIELD_LOG_DIR CONCEPT_BAG_DIR NEO_SETUP
+sha256sum --quiet -c SHA256SUMS
+sha256sum --quiet -c MODELS.sha256
+[[ "$(cat install/.field-version)" == "$(sha256sum SHA256SUMS | cut -d' ' -f1)" ]] || { echo '请先完成编译';exit 3; }
+source ./base.sh
+exec python3 -B station.py
