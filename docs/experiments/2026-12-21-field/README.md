@@ -94,3 +94,7 @@
 ### 13:47–13:56 Concept 实时地图与延迟
 
 [实车回放、UDP 和车端补丁、分阶段延迟及同帧对比](live-map/README.md)
+
+### 13:57–14:01 ZED X
+
+[发布前延迟、SDK 直接取帧与限频对照](zed-latency/README.md)
