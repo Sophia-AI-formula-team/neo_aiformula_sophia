@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OA 实车监控</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d131b;color:#e1e9f3;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:auto;padding:20px 24px}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:22px;margin:0;font-weight:650}h2{font-size:15px;margin:0 0 12px;color:#a8bbcf}
+header{margin-bottom:18px}.panel{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px}
+.view{position:relative;aspect-ratio:16/9;background:#05090f;border-radius:10px;overflow:hidden;display:grid;place-items:center}
+img{width:100%;height:100%;object-fit:contain}.waiting{position:absolute;background:#0c141ed6;border-radius:6px;padding:10px 18px;color:#c2cfdf}
+aside{background:#151f2c;border:1px solid #263444;padding:20px;border-radius:10px}section+section{border-top:1px solid #2b3b4b;margin-top:18px;padding-top:18px}
+.value{font:600 20px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;color:#fff}
+small,#link,.legend,footer{color:#9fb1c5;font-size:13px}.legend{display:flex;gap:20px;flex-wrap:wrap;margin:12px 0}
+i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.line{margin:7px 0}nav{margin-top:18px;justify-content:flex-start}
+button{border:1px solid #394f65;padding:9px 18px;font:inherit;font-weight:600;color:#e8f0fa;background:#1b2a3b;border-radius:7px;cursor:pointer}
+button:hover{filter:brightness(1.25)}button:disabled{opacity:.45;cursor:default}#record{background:#36dec4;color:#09221f;border-color:transparent}
+#record.active{background:#f27771;color:#2e1010}#recording,#source{color:#57dec4}
+footer{overflow-wrap:anywhere;margin-top:16px}#error{color:#ff9985}.path{font-family:Consolas,monospace}
+@media(max-width:870px){.panel{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:16px}section+section{border:0;margin:0;padding:0}main{padding:15px}}
+</style>
+<main>
+<header><h1>OA 实车监控</h1><span id="link">正在连接</span></header>
+<div class="panel"><div>
+<div class="view"><img id="frame" hidden alt="OA 计算画面"><div class="waiting" id="wait">等待车辆发布规划</div></div>
+<div class="line"><b id="plan">等待规划</b><small id="age"></small></div>
+<div class="legend"><span><i style="background:#19dc91"></i>已验证通行带</span><span><i style="background:#f9c927"></i>候选带</span><span><i style="background:#f95537"></i>障碍物</span></div>
+</div>
+<aside>
+<section><h2>LYA 输出</h2><div id="lya" class="value">—</div><small>线速度 m/s　角速度 rad/s</small></section>
+<section><h2>电机仲裁</h2><div id="source">等待指令</div><div id="motor" class="value">—</div><small>线速度 m/s　角速度 rad/s</small></section>
+<section><h2>里程计</h2><div id="odom" class="value">—</div><small>实测速度 m/s　角速度 rad/s</small><div id="xy" class="line"></div></section>
+<section><h2>本机记录</h2><div id="counts"></div></section>
+</aside></div>
+<nav><button id="record">开始录像</button><button id="snap">保存当前帧</button><button id="finish">结束本轮并整理</button><span id="recording"></span></nav>
+<footer><div id="dir" class="path"></div><div id="result" class="path"></div><div id="error"></div></footer>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const pair = (a,b) => a.toFixed(2)+'　'+b.toFixed(2);
+const velocity = v => v ? pair(v.linear[0],v.angular[2]) : '—';
+let sequence=0, state={}, notice='';
+async function act(action){
+ try{
+  const r=await fetch('/'+action,{method:'POST',headers:{'X-OA':'monitor'}});
+  notice=(await r.json()).error||'';
+ }catch(e){notice='本地服务未响应'}
+}
+byId('record').onclick=()=>act(state.recording?'stop':'record');
+byId('snap').onclick=()=>act('snapshot');
+byId('finish').onclick=()=>act(state.paused?'resume':'finish');
+async function refresh(){
+ try{
+  const s=state=await (await fetch('/state',{cache:'no-store'})).json();
+  const live=s.connected&&s.frame;
+  byId('link').textContent=s.connected?'已连接  '+s.connection:s.connection;
+  byId('wait').hidden=!!live;
+  byId('wait').textContent=!s.connected?'正在重连车辆':s.sequence?'画面已冻结，等待新规划':'等待 OA 计算画面';
+  if(s.sequence!==sequence){sequence=s.sequence;byId('frame').src='/frame.jpg?seq='+sequence;byId('frame').hidden=false}
+  byId('snap').disabled=!live;
+  byId('plan').textContent=live?(s.frame.preview?'候选路径 · 尚未验证':s.frame.checked?'通行带已验证':'无有效通行带')+'  /  '+s.frame.status:'等待规划';
+  byId('age').textContent=s.sequence?'距上帧到达 '+s.age.frame.toFixed(1)+' 秒':'';
+  byId('lya').textContent=velocity(s.lya);
+  byId('motor').textContent=s.gate?pair(...s.gate.command):'—';
+  byId('source').textContent=s.gate?({manual_priority:'手柄接管',legacy_passthrough:'指令直通',manual_joy_timeout:'手柄超时',command_timeout:'指令超时'}[s.gate.reason]||s.gate.reason):'等待仲裁状态';
+  byId('odom').textContent=velocity(s.odom);
+  byId('xy').textContent=s.odom?'x '+s.odom.position[0].toFixed(2)+' m　y '+s.odom.position[1].toFixed(2)+' m':'';
+  byId('record').textContent=s.recording?'停止录像':'开始录像';
+  byId('record').classList.toggle('active',s.recording);
+  byId('finish').textContent=s.paused?'恢复自动记录':'结束本轮并整理';
+  byId('finish').disabled=!s.paused&&!s.counts.plan&&!s.counts.lya&&!s.counts.gate;
+  byId('counts').textContent='LYA '+(s.counts.lya||0)+'　Odom '+(s.counts.odom||0)+'　录像 '+(s.counts.saved||0)+' 帧';
+  byId('recording').textContent=s.exporting?'正在整理本地数据':s.recording?'● 录像已开启':s.paused?'本轮已结束':Object.keys(s.counts).length?'自动记录数据中':'等待实验开始';
+  byId('dir').textContent='保存目录　'+s.folder;
+  byId('result').textContent=s.result?'已保存　'+s.result:'';
+  byId('error').textContent=notice||s.error;
+ }catch(e){byId('link').textContent='本地服务连接中';byId('wait').hidden=false;byId('wait').textContent='等待本机服务'}
+ setTimeout(refresh,200);
+}
+refresh();
+</script>
+</html>

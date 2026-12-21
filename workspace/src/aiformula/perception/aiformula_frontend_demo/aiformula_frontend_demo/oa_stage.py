@@ -11,6 +11,7 @@ from .band_search import search_band
 from .branch_reference import select_branch_reference
 from .common import decode_mask
 from .detour import DetourTracker
+from .near_detour import NearDetour
 from .center_crossing import CenterCrossing
 from .red_detour import RedDetour
 from .semantic import RULE_SET
@@ -118,7 +119,7 @@ def _grounded_obstacles(camera, boxes):
         if kind != "orange_cone_candidate" and (kind != "vehicle" or (box.get("score") or 0.) < .45):
             continue
         left, _, right, bottom = box["xyxy"]
-        u, v = round((left+right)/2), round(bottom)
+        u, v = int(round((left+right)/2)), int(round(bottom))
         if not (0 <= u < camera.width and 0 <= v < camera.height):
             continue
         try:
@@ -162,11 +163,15 @@ class OaStage:
                  red_enforce_motion_reachability=True, red_trace_candidates=False, red_keep_corridor=False,
                  band_bottom_width_ratio=0., red_track_exit=False, red_track_exit_connectivity=False,
                  red_entry_paint_recovery=False, red_seek_reanchor=False, red_entry_paint_elbow=False,
-                 red_semantic_exit=False, red_rolling_corridor=False, red_independent_exit_direction=False):
+                 red_semantic_exit=False, red_rolling_corridor=False, red_independent_exit_direction=False,
+                 early_detour_enabled=False, early_history_s=2., early_max_checks=96):
         self.red_entry_paint_recovery = red_entry_paint_recovery
         self.red_entry_paint_elbow = red_entry_paint_elbow
         self.red_enforce_motion_reachability = red_enforce_motion_reachability
         self.origin_x = float(origin_x)
+        if early_detour_enabled and abs(self.origin_x) > 1e-6:
+            raise ValueError("early detour requires planning_origin_x_m=0")
+        self.early = NearDetour(early_history_s, early_max_checks) if early_detour_enabled else None
         self.line_clearance_m = float(line_clearance_m)
         if not np.isfinite(self.line_clearance_m) or self.line_clearance_m < 0.:
             raise ValueError("invalid longitudinal line clearance")
@@ -295,7 +300,7 @@ class OaStage:
             conflicts = x >= .5 and ((preferred is None or in_lane) and abs(y-center) <= half_width+.65)
             yield point, conflicts
 
-    def step(self, semantic, ego_pose=None, *, image=None):
+    def step(self, semantic, ego_pose=None, *, image=None, history_pose=None, history_frame=None):
         stamp = int(semantic["stamp_ns"])
         frame = semantic["body_frame"]
         use_pose = self.switch_cost or self.lane_keep_ns or self.detour or self.red_detour
@@ -329,6 +334,9 @@ class OaStage:
             raise ValueError("semantic mask does not match camera")
         if np.any(allowed & np.logical_or.reduce(list(layers.values()))):
             raise ValueError("semantic allowed area overlaps a forbidden layer")
+        if self.early is not None:
+            self.early.prepare(camera, self.config)
+            self.early.observe(stamp, history_frame, camera, allowed, history_pose)
         red_completion = None
         if self.red_detour is not None:
             red_camera = GroundCamera(**semantic["calibration"])
@@ -420,6 +428,7 @@ class OaStage:
                              reuse_before_search=reuse, **options)
         searched = result.metrics.get("searched", True)
         lane_policy = "unobserved" if preferred is None else "stay"
+        allow_early_crossing = False
         if preferred is not None:
             # A usable in-lane band takes priority. An observed obstacle may
             # justify a detour. Solid or briefly held geometry remains soft
@@ -430,6 +439,7 @@ class OaStage:
             relaxed = (held_guides or any(guide[1] in ("solid", "unknown") for guide in guides.values())) and (
                 not len(result.path) or result.metrics.get("path_update") == "safe_prefix")
             if detour or relaxed:
+                allow_early_crossing = True
                 alternate_options = options.copy()
                 if detour:
                     alternate_options.pop("steering_curves", None)
@@ -455,6 +465,23 @@ class OaStage:
                         through, branches, forward = (None, set(), None)
                     trend_weight = alternate_options.get("trend_weight", 0.)
                     self.lane_guides.clear()
+        if (self.early is not None and not len(result.path) and obstacle_ahead and
+                result.reason in ("insufficient_visible_band", "no_feasible_band", "start_footprint_blocked")):
+            early_allowed = allowed if preferred is None else allowed & preferred
+            fallback = self.early.plan(camera, early_allowed, self.config, history_pose)
+            if fallback is None and preferred is not None and allow_early_crossing:
+                fallback = self.early.plan(camera, allowed, self.config, history_pose)
+                if fallback is not None:
+                    lane_policy = "obstacle_detour"
+            if fallback is not None:
+                fallback.metrics["early_baseline_status"] = result.reason
+                result = fallback
+                searched = True
+            elif self.early.preview is not None:
+                preview_path, _, diagnostics = self.early.preview
+                result.metrics.update(diagnostics, early_candidate_status="prefix_unobserved",
+                                      path_update="early_preview")
+                metadata["early_preview_path"] = preview_path.round(5).tolist()
         result.metrics.update(lane_policy=lane_policy, searched=searched,
                               lane_reference_kinds=sorted(guide[1] for guide in guides.values()),
                               lane_guides_held=held_guides,

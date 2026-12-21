@@ -45,6 +45,24 @@ ros2 run aiformula_frontend_demo geometric_hash --ros-args -p odom_topic:=/odom 
 - 继续验证复杂分岔、移动障碍和更高速度下的路径连续性。
 - 补充红灯触发、借道通行和回归主路的逻辑，并进行闭环复测。
 
+## Neo 实车并行工作区
+
+在车端独立工作区内运行：
+
+```bash
+source /opt/ros/foxy/setup.bash
+source /home/control/optimization_oa_ws/install/setup.bash
+ros2 launch aiformula_frontend_demo vehicle.launch.py
+```
+
+此入口使用现有 ZED 左目原图、CameraInfo、相机 TF 和 gyro odometry。启动 semantic 与 opti_oa，通过 `enable_geometry:=true` 可同时启动几何配准诊断。相机及 TF 发布器由现有传感器启动流程提供。输出位于 `/front_demo`。
+
+车宽初值 0.70 m 来自车端轮距 0.60 m 和轮胎模型宽度 0.10 m。两侧余量各为 0.10 m。原图分析宽 640 px，ROI 0.5，普通预瞄 4.5 m，直道预瞄 3.5 m。实测车宽、车道宽和投影精度需现场校核。这些数值均可通过 launch 参数调整。
+
+启用红灯路线诊断时加 `red_detour_enabled:=true`，并根据实测灯高和布局设置 `red_signal_height_m`、`red_detour_layout`、`red_detour_trigger_m`。实车入口预置 A2 的 `red_keep_corridor`、`red_track_exit`、`red_track_exit_connectivity` 参数。普通规划使用该历史 profile 的路径连续性相关权重。红灯绕行默认关闭。
+
+在 RViz 中以 `base_footprint` 为固定坐标系查看 `/front_demo/opti_oa/path`，在 rqt_image_view 查看 `/front_demo/opti_oa/band`，状态见 `/front_demo/opti_oa/status`。本入口仅发布诊断路径和掩码。
+
 ## Unity red-signal bypass baseline
 
 The selected profile is A2 with connected-pavement exit validation, saved as [crossing_exit_connectivity.json](evidence/crossing_exit_connectivity.json). It uses the camera rules, the original vehicle-width settings, and the simulator's 1.65 m/s base and 2.0 m/s straight speed caps.

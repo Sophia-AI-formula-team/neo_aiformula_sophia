@@ -782,7 +782,7 @@ def orange_cones(bgr, road, roi):
     occupied = cv2.dilate(road.astype(np.uint8), np.ones((9, 13), np.uint8))
     out = []
     for k in range(1, count):
-        x, y, w, h, area = stats[k]
+        x, y, w, h, area = map(int, stats[k])
         if h < 6 or w < 3 or area < 14 or not .78 <= h/w <= 5.5 or h > .40*bgr.shape[0]:
             continue
         local = (labels[y:y+h, x:x+w] == k) & (warm[y:y+h, x:x+w] != 0)

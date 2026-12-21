@@ -6,7 +6,7 @@ setup(name=PACKAGE, version="0.1.0", packages=find_packages(),
       data_files=[
           ("share/ament_index/resource_index/packages", ["resource/" + PACKAGE]),
           ("share/" + PACKAGE, ["package.xml"]),
-          ("share/" + PACKAGE + "/launch", ["launch/replay.launch.py"]),
+          ("share/" + PACKAGE + "/launch", ["launch/replay.launch.py", "launch/vehicle.launch.py"]),
       ],
       install_requires=["setuptools"], zip_safe=False,
       description="Independent camera semantics, geometric registration and opti_oa demo nodes.",

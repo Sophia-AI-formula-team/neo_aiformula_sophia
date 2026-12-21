@@ -36,8 +36,8 @@ def _detect_lenses(hsv, camera, lens_height_m, color):
     dark = value < 100
 
     def darkness(u, v, scale, left, right, top, bottom):
-        x0, x1 = max(0, round(u+left*scale)), min(w, round(u+right*scale)+1)
-        y0, y1 = max(0, round(v+top*scale)), min(h, round(v+bottom*scale)+1)
+        x0, x1 = max(0, int(round(u+left*scale))), min(w, int(round(u+right*scale))+1)
+        y0, y1 = max(0, int(round(v+top*scale))), min(h, int(round(v+bottom*scale))+1)
         region = dark[y0:y1, x0:x1]
         return float(region.mean()) if region.size else 0.
 

@@ -326,11 +326,11 @@ class InteriorCrossingTest(unittest.TestCase):
                 local.metrics["score"] = 1.
                 extension = np.vstack((short, [3.8, -1.1, tail_yaw]))
                 prefix = (extension, local.center_uv, local.band), {"red_curved_prefix": True}
-                with (patch.object(center_crossing, "_openings", return_value=[]),
-                      patch.object(center_crossing, "_forward_sector", return_value=None),
-                      patch.object(center_crossing, "_continuation", return_value=(2., -.85)),
-                      patch.object(center_crossing, "search_band", return_value=local),
-                      patch.object(center_crossing, "_curved_prefix", return_value=prefix) as extend):
+                with patch.object(center_crossing, "_openings", return_value=[]), \
+                     patch.object(center_crossing, "_forward_sector", return_value=None), \
+                     patch.object(center_crossing, "_continuation", return_value=(2., -.85)), \
+                     patch.object(center_crossing, "search_band", return_value=local), \
+                     patch.object(center_crossing, "_curved_prefix", return_value=prefix) as extend:
                     result, _, _ = planner._route(CAMERA, road, road, self.config, self.pose, 8., -.85, None)
                 self.assertEqual(extend.call_args.kwargs["turn_side"], -1.)
                 np.testing.assert_equal(result.path, extension if should_replace else short)
@@ -465,8 +465,8 @@ class InteriorCrossingTest(unittest.TestCase):
                 self.planner.signal = np.array([11.5, 0.])
                 self.planner.phase = "follow_heading"
                 self.planner.aligned_position = np.array([0., 15.])
-                with (patch.object(type(self.planner.lap), "ready", new_callable=PropertyMock, return_value=ready),
-                      patch.object(self.planner.lap, "match_downstream", side_effect=match, return_value=None) as matcher):
+                with patch.object(type(self.planner.lap), "ready", new_callable=PropertyMock, return_value=ready), \
+                     patch.object(self.planner.lap, "match_downstream", side_effect=match, return_value=None) as matcher:
                     for frame in range(1, 5):
                         result = self.planner.step(CAMERA, mask, self.config, [], pose, frame*100_000_000)
                     if not ready or mask is main or mask is disconnected_right:
