@@ -1,0 +1,239 @@
+--- a/src/concept_field/concept_field/panel.py
++++ b/src/concept_field/concept_field/panel.py
+@@ -96,6 +96,66 @@
+     return '–' if v is None or not math.isfinite(v) else ('%.0f'%v)+suffix
+ 
+ 
++class DisplayTrack:
++    """Independent dead reckoning for display only. Never publish this pose."""
++    def __init__(self):
++        self.trail=deque(maxlen=3000)
++        self.rows=deque(maxlen=1200)
++        self.poses=deque(maxlen=60)
++        self.last=self.segment=0
++        self.x=self.y=self.h=self.dist=0.
++        self.prev=None
++        self.broken=True
++
++    def motion(self,s,auto):
++        if not s.get('valid'):
++            self.broken=True
++            return
++        t=s['wheel_source_ns']
++        if t<=self.last:return
++        dt=(t-self.last)*1e-9
++        self.last=t
++        if abs(s['gyro_source_ns']-t)>150000000:
++            self.broken=True
++            return
++        if self.broken or dt>.2:
++            self.segment+=1
++            self.broken=False
++            dt=0.
++        ds=(s['leftRpm']+s['rightRpm'])*math.pi*.127/60*dt
++        dh=s['gyro']*dt
++        self.x+=ds*math.cos(self.h+dh/2)
++        self.y+=ds*math.sin(self.h+dh/2)
++        self.h+=dh
++        self.dist+=abs(ds)
++        self.poses.append((t,self.x,self.y,self.h,self.dist,self.segment))
++        if not self.trail or self.trail[-1][3]!=self.segment or math.hypot(self.x-self.trail[-1][0],self.y-self.trail[-1][1])>.22:
++            self.trail.append([self.x,self.y,auto,self.segment])
++
++    def plan(self,d):
++        road=(d.get('tracking') or {}).get('observed_road') or {}
++        stamp=d.get('capture_ns')
++        if not self.poses or not stamp or not road.get('fit') or road.get('history'):return
++        t,x,y,h,dist,seg=min(self.poses,key=lambda row:abs(stamp-row[0]))
++        if abs(t-stamp)>100000000 or (self.prev and dist-self.prev[0]<.4):return
++        adj=road.get('adjacent') or {}
++        pair=adj.get('age',1)<.35 and adj.get('observed_m',0)>2 and len(adj.get('width',[]))==2
++        r,l=adj['width'] if pair else [float(road.get('width') or 0)/2]*2
++        c,b=road['fit'][:2]
++        if not (0<r<10 and 0<l<10 and abs(c)<8 and math.isfinite(b)):return
++        a=h+math.atan(b)
++        cx=x-c*math.sin(h);cy=y+c*math.cos(h)
++        join=bool(self.prev and self.prev[1:]==(seg,pair) and dist-self.prev[0]<1.6
++                  and math.hypot(cx-self.rows[-1][0],cy-self.rows[-1][1])<2)
++        self.rows.append([cx,cy,-math.sin(a),math.cos(a),r,l,join])
++        self.prev=(dist,seg,pair)
++
++    def compose(self,data):
++        if not self.trail or data.get('reference') or data.get('stage') not in ('collect','solving'):return data
++        return dict(data,x=self.x,y=self.y,yaw=self.h,trail=list(self.trail),sections=list(self.rows),
++                    estimate=self.dist,disconnected=self.broken or self.segment>1)
++
++
+ class LapView(W.QWidget):
+     def __init__(self):
+         super().__init__()
+@@ -133,7 +193,9 @@
+         status={'collect':'采集中','solving':'闭环求解','closed':'已闭合','error':'建图异常'}.get(d['stage'],'待定')
+         fresh=time.monotonic()-self.updated<.55
+         if not fresh:status='画面暂停'
+-        p.drawText(9,38,'%s  %.1f m'%(status,d['distance']))
++        p.drawText(9,38,'%s  建图 %.1f m'%(status,d['distance']))
++        if 'estimate' in d:
++            p.drawText(9,55,'轮迹估计 %.1f m  %s'%(d['estimate'],'有断点' if d['disconnected'] else ''))
+         rows=d['sections'];ref=d['reference']
+         yaw=d['yaw'];co=math.cos(yaw);si=math.sin(yaw)
+         def world(z):return [d['x']+co*z[0]-si*z[1],d['y']+si*z[0]+co*z[1]]
+@@ -144,9 +206,9 @@
+         x,y=[a[0] for a in pts],[a[1] for a in pts]
+         minx,maxx,miny,maxy=min(x),max(x),min(y),max(y)
+         bottom=85 if ref and h>240 else 53
+-        scale=min(max(1,h-66-bottom)/max(5.,maxx-minx),(w-28)/max(5.,maxy-miny))
++        scale=min(max(1,h-84-bottom)/max(5.,maxx-minx),(w-28)/max(5.,maxy-miny))
+         def point(a):
+-            return C.QPointF(w*.5+scale*((maxy+miny)*.5-a[1]),(h+42-bottom)*.5+scale*((maxx+minx)*.5-a[0]))
++            return C.QPointF(w*.5+scale*((maxy+miny)*.5-a[1]),(h+60-bottom)*.5+scale*((maxx+minx)*.5-a[0]))
+         def pen(c,size):p.setPen(G.QPen(G.QColor(c),size))
+         def path(line,c,size):
+             if len(line)>1:
+@@ -168,7 +230,8 @@
+             pen('#829dab',.9);p.drawLine(point(rows[i-1]),point(rows[i]))
+         p.setBrush(C.Qt.NoBrush)
+         for a,b in zip(d['trail'],d['trail'][1:]):
+-            pen('#64bdff' if b[2] else '#ffb356',1.7)
++            if len(b)>3 and a[3]!=b[3]:continue
++            pen('#64bdff' if b[2] else '#ffb356',2.3)
+             p.drawLine(point(a),point(b))
+         if ref:
+             for i in range(len(ref)):
+@@ -182,7 +245,7 @@
+             pen('#ff7467',2.6)
+             for z in d['objects']:p.drawPoint(point(world(z)))
+         pen('#ffffff',1.5)
+-        p.drawEllipse(point(d['trail'][0]),3.,3.)
++        if d['trail']:p.drawEllipse(point(d['trail'][0]),3.,3.)
+         p.save();p.translate(point((d['x'],d['y'])));p.rotate(-math.degrees(yaw))
+         p.setBrush(G.QColor('#55dcbd' if fresh else '#728396'))
+         p.drawPolygon(G.QPolygonF([C.QPointF(0,-8),C.QPointF(-5,6),C.QPointF(0,3),C.QPointF(5,6)]))
+@@ -196,8 +259,8 @@
+             p.drawText(8,h-76,'整圈规划 %.1f m  %.2f m/s'%(d['length'],pace[j]))
+         pen('#dcedfc',1)
+         p.drawText(8,h-36,'蓝 自动 / 橙 手动·暂停')
+-        p.drawText(8,h-20,'绿 整圈 / 粉 当前选线')
+-        p.drawText(8,h-5,('匹配 %.0f%%'%(100*d['match']) if fresh and d.get('match') is not None else '等待匹配')+'  缺段 %d'%d['gaps'])
++        p.drawText(8,h-20,'绿 整圈 / 粉 选线 / 灰 道路')
++        p.drawText(8,h-5,('匹配 %.0f%%'%(100*d['match']) if fresh and d.get('match') is not None else '等待匹配')+'  建图缺段 %d'%d['gaps'])
+         p.end()
+ 
+ 
+@@ -302,9 +365,10 @@
+         views.setChildrenCollapsible(False)
+         views.setHandleWidth(7)
+         views.addWidget(self.camera)
++        self.display_track=DisplayTrack()
+         self.lap_view=LapView()
+         views.addWidget(self.lap_view)
+-        views.setSizes([490,285])
++        views.setSizes([440,335])
+         view.addWidget(views,1)
+         leg=row()
+         leg.addWidget(label('蓝色  当前车道',13,'#80beff'))
+@@ -449,13 +513,14 @@
+         s=json.loads(msg.data)
+         s.pop('capture_measurements',None)
+         self.state=s
++        self.display_track.motion(s,self.status.get("mode")=="auto")
+         self.state_at=time.monotonic()
+         self.audit.write('state',s)
+ 
+     def map_update(self,msg):
+         previous=self.lap_view.data.get('version',0)
+         data=json.loads(msg.data)
+-        self.lap_view.data=data
++        self.lap_view.data=self.display_track.compose(data)
+         self.lap_view.updated=time.monotonic()
+         self.lap_view.update()
+         if previous<data['version']:
+@@ -464,6 +529,7 @@
+ 
+     def plan(self,msg):
+         self.decision=json.loads(msg.data)
++        self.display_track.plan(self.decision)
+         self.decision_at=time.monotonic()
+         self.history.append(self.decision_at)
+         self.audit.write('plan',self.decision)
+@@ -783,7 +849,7 @@
+             self.current_jpeg=None
+         elif not fresh:
+             self.camera.setText(WHY.get(failure,'等待新画面  ·  检查 ZED、CameraInfo 和权重')
+-                + ('\n相机到达时已有 %.0f ms'%vision['ingress_ms'] if failure and failure!='ok' else ''))
++                + ('\n相机到达时已有 %.0f ms'%(vision.get('ingress_ms') or 0.) if failure and failure!='ok' else ''))
+         self.painted=fresh
+         can=self.mode!='shadow' and bool(g) and not g.get('estop') and not extra
+         self.buttons['enable'].setEnabled(can and not enabled and g.get('joy_fresh',False)
+@@ -818,7 +884,12 @@
+         elif why=='no_wheel_response':
+             tip='已锁停。确认急停、车轮和电机信号，先查日志，不自动加油重试。'
+         elif failure and failure!='ok':
+-            tip=WHY.get(failure,failure)+'  ·  相机入口 %.0f ms'%vision['ingress_ms']
++            tip=WHY.get(failure,failure)+'  ·  相机入口 %.0f ms'%(vision.get('ingress_ms') or 0.)
++        if not enabled and not g.get('estop') and self.profile=='C':
++            missing=[]
++            if not fresh:missing.append('ZED 画面')
++            if not valid:missing.append({'no_usable_gyro':'VectorNav 陀螺'}.get(s.get('reason'),'轮速或陀螺'))
++            if missing:tip='等待 '+'、'.join(missing)+'，检查 OA 是否仍在运行'
+         if self.pending_settings:tip='设置同步中'
+         if self.audit.failed:
+             tip='本次日志写入失败，请检查磁盘'
+--- a/src/concept_field/concept_field/bringup.py
++++ b/src/concept_field/concept_field/bringup.py
+@@ -30,12 +30,36 @@
+         launch_arguments=arguments.items())
+ 
+ 
++def hardware_owners(proc=Path('/proc')):
++    found=[]
++    for p in proc.glob('[0-9]*'):
++        try:
++            name=Path(os.readlink(p/'exe')).name
++            if name not in ('zed_wrapper','vectornav','socket_can_receiver_node_exe','socket_can_sender_node_exe'):continue
++            parent=(p/'status').read_text().split('PPid:')[1].split()[0]
++            label='OA ' if b'oa.launch.py' in (proc/parent/'cmdline').read_bytes() else ''
++            found.append(label+name+' PID '+p.name)
++        except (OSError,IndexError):continue
++    return found
++
++
++def conflict(names):
++    import subprocess
++    msg='车辆设备正在使用，请先退出对应程序。'+', '.join(sorted(names))
++    if os.environ.get('DISPLAY'):
++        try:subprocess.Popen(['notify-send','-u','critical','Concept 启动冲突',msg],start_new_session=True)
++        except OSError:pass
++    raise RuntimeError(msg)
++
++
+ def check_ownership(context):
+     """Refuse a second motor chain before opening a physical CAN sender."""
+     import rclpy
+     from rclpy.context import Context
+     from rclpy.executors import SingleThreadedExecutor
+ 
++    local=hardware_owners()
++    if local:conflict(local)
+     ros = Context()
+     rclpy.init(args=[], context=ros)
+     probe = rclpy.create_node('concept_launch_probe', context=ros)
+@@ -49,14 +73,14 @@
+             owners = {name for name, ns in probe.get_node_names_and_namespaces()
+                       if name in ('socket_can_sender', 'socket_can_receiver', 'motor_controller', 'zed_node', 'joy_node')}
+             public='/aiformula_control/motor_controller/reference_signal'
+-            if (owners or probe.count_subscribers(public) or any(probe.count_publishers(t) for t in (
++            if probe.count_subscribers(public):owners.add(public)
++            owners.update(t for t in (
+                     '/aiformula_control/motor_controller/reference_signal','/concept/auto_cmd',
+                     '/concept/field/operator','/concept/internal/motor_cmd',
+                     '/concept/internal/perception/packed','/aiformula_sensing/vehicle_info',
+                     '/aiformula_sensing/zed_node/left_image/undistorted','/aiformula_sensing/vectornav/imu',
+-                    '/aiformula_control/game_pad/cmd_vel','/concept/gate/status'))):
+-                raise RuntimeError('Original vehicle stack already active: ' + ', '.join(sorted(owners))
+-                                   + '. Stop that launch before starting Concept.')
++                    '/aiformula_control/game_pad/cmd_vel','/concept/gate/status') if probe.count_publishers(t))
++            if owners:conflict(owners)
+     finally:
+         executor.shutdown()
+         probe.destroy_node()
