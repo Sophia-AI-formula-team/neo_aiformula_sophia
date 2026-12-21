@@ -82,3 +82,7 @@
 ### 13:26 自动驾驶中断
 
 [按钮闪烁、UDP 超时和短时归零统计](failures/03-auto-drop/README.md)
+
+### 13:29 Concept 连续输出
+
+[就绪条件、最新帧处理与手柄心跳恢复](continuity/README.md)
