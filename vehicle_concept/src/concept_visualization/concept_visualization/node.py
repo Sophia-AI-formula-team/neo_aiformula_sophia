@@ -1,5 +1,4 @@
 """Publish displays from the same stamped decisions the vehicle used."""
-from collections import OrderedDict
 import json
 import math
 import time
@@ -7,11 +6,8 @@ import time
 import cv2
 import numpy as np
 import rclpy
-from cv_bridge import CvBridge
 from geometry_msgs.msg import Point
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -23,16 +19,6 @@ COLORS = {'road': (.20,.43,.53,.65), 'paint': (1.,.54,.12,1.),
           'blocked': (.52,.56,.59,.14), 'cone': (1.,.45,.09,1.), 'remembered': (.55,.58,.62,.55),
           'footprint': (.76,.82,.82,1.), 'ego': (.14,.49,.68,.75),
           'adjacent': (.19,.60,.43,.60)}
-
-
-def stamp_key(stamp):
-    return int(stamp.sec), int(stamp.nanosec)
-
-
-def remember(buffer, key, value):
-    buffer[key] = value
-    if len(buffer)>12:
-        buffer.popitem(last=False)
 
 
 def draw_path(image, path, color, width):
@@ -113,58 +99,17 @@ class Scene:
 class Visualization(Node):
     def __init__(self):
         super().__init__('concept_visualization')
-        self.bridge= CvBridge()
-        self.images, self.decisions = OrderedDict(), OrderedDict()
         self.map = ObservedMap()
         self.last_map = -math.inf
-        self.last_annotated = -math.inf
-        self.last_annotated_key = None
-        self.view = self.create_publisher(Image,'/concept/view/camera',qos_profile_sensor_data)
         self.local = self.create_publisher(MarkerArray,'/concept/view/local',2)
         self.memory = self.create_publisher(MarkerArray,'/concept/view/map',2)
-        self.create_subscription(Image,'/concept/perception/overlay',self.on_image,qos_profile_sensor_data)
         self.create_subscription(String,'/concept/decision',self.on_decision,10)
-
-    def on_image(self,msg):
-        if not self.view.get_subscription_count():
-            return
-        key = stamp_key(msg.header.stamp)
-        remember(self.images,key,msg)
-        if key in self.decisions:
-            self.camera(msg,self.decisions[key])
-        elif time.monotonic() - self.last_annotated >= .35:
-            # While planning is producing matches, keep the latest matched image
-            # on screen instead of alternating it with newer unannotated frames.
-            self.view.publish(msg)
-
-    def camera(self,msg,d):
-        key = stamp_key(msg.header.stamp)
-        now = time.monotonic()
-        if now - self.last_annotated < .35 and key <= self.last_annotated_key:
-            return
-        image=self.bridge.imgmsg_to_cv2(msg,'bgr8').copy()
-        if image.shape[:2] == (360,640):
-            for points in (d.get('edges') or {}).values():
-                draw_path(image,points,(37,157,248),2)
-            draw_candidates(image, d)
-            path = d.get('selected_path', [])
-            draw_path(image, path, (43, 30, 55), 7)
-            draw_path(image, path, (170, 72, 250), 4)
-            if d.get('status') in ('ok', 'shadow', 'late'):
-                draw_near_path(image, path)
-        out=self.bridge.cv2_to_imgmsg(np.ascontiguousarray(image),'bgr8')
-        out.header=msg.header
-        self.view.publish(out)
-        self.last_annotated, self.last_annotated_key = now, key
 
     def on_decision(self,msg):
         d=json.loads(msg.data)
         if not d.get('stamp'):
             return
         key=d['stamp']['sec'],d['stamp']['nanosec']
-        remember(self.decisions,key,d)
-        if self.view.get_subscription_count() and key in self.images:
-            self.camera(self.images[key],d)
         if self.local.get_subscription_count():
             self.publish_local(d, key)
         self.map.update(d)
@@ -195,40 +140,11 @@ class Visualization(Node):
             self.last_map=now
 
     def publish_local(self, d, key):
-        s=Scene(key)
-        cv=lambda pts:[body_point(*p[:2]) for p in pts]
-        s.add('front_axle',Marker.LINE_STRIP,[(0.,-.30),(0.,.30)],'footprint',.08)
-        for row in (d.get('map') or {}).get('parts',[]):
-            mesh=[]
-            rows=row['rows']
-            for a,b in zip(rows,rows[1:]):
-                al,ar=body_point(a[0],a[1]),body_point(a[0],a[2])
-                bl,br=body_point(b[0],b[1]),body_point(b[0],b[2])
-                mesh.extend([al,ar,bl,bl,ar,br])
-            m=s.add('lane_'+row['kind'],Marker.TRIANGLE_LIST,mesh,'adjacent' if row['kind']=='adjacent' else 'road',1.,z=0.)
-            m.scale.z=1.
-        for line in d.get('lines',[]):
-            pts=line.get('points',[])
-            if len(pts)>1:s.add('paint_'+line.get('kind',''),Marker.LINE_STRIP,cv(pts),'paint',.045)
-        for name,pts in (d.get('edges') or {}).items():
-            s.add(name,Marker.LINE_STRIP,cv(pts),'paint',.07)
-        for item in d.get('candidates',[]):
-            pts=item.get('path',[])
-            if len(pts)>1:
-                s.add('feasible' if item['allowed'] else 'excluded',Marker.LINE_STRIP,cv(pts),
-                      'allowed' if item['allowed'] else 'blocked',.018)
-        s.add('selected',Marker.LINE_STRIP,cv(d.get('selected_path',[])),'chosen',.105,z=.12)
-        tracks = d.get('tracks', [])
-        for index, obj in enumerate(d.get('objects', [])):
-            if len(obj)<2:continue
-            track = tracks[index] if index < len(tracks) else {}
-            remembered = track.get('source') == 'remembered'
-            color = 'remembered' if remembered else 'cone'
-            x,y=body_point(obj[0],obj[1])
-            s.add('predicted_obstacle' if remembered else 'obstacle',Marker.SPHERE_LIST,[(x,y)],color,.36,z=.18)
-            if len(obj)>=4 and math.hypot(obj[2],obj[3])>.05:
-                s.add('motion_1s',Marker.LINE_STRIP,[(x,y),(x+obj[2],y-obj[3])],color,.075,z=.18)
-        self.local.publish(MarkerArray(markers=s.markers))
+        scene = Scene(key)
+        if d.get('oa_band_checked'):
+            path = [body_point(*point) for point in d['selected_path']]
+            scene.add('oa_centerline', Marker.LINE_STRIP, path, 'chosen', .105, z=.12)
+        self.local.publish(MarkerArray(markers=scene.markers))
 
 
 def main(args=None):

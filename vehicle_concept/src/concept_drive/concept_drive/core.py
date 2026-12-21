@@ -34,7 +34,8 @@ def _record_stage(timings, stage, start):
 
 
 class Drive:
-    def __init__(self, pace=3.4, tracking_controller='pure_pursuit', min_nonzero_speed_mps=.5, lya_v_t_mps=2.):
+    def __init__(self, pace=3.4, tracking_controller='pure_pursuit', min_nonzero_speed_mps=.5, lya_v_t_mps=2.,
+                 *, band_planner=None):
         if not np.isfinite(min_nonzero_speed_mps) or not 0. <= min_nonzero_speed_mps <= 6.:
             raise ValueError('min_nonzero_speed_mps must be in [0, 6]')
         if not np.isfinite(lya_v_t_mps) or not 0. < lya_v_t_mps <= 4.:
@@ -46,13 +47,15 @@ class Drive:
         self.semantics = SemanticMap((FOCAL, CX, CY, HEIGHT))
         self.limits = JunctionLimits()
         self.field_road = FieldRoad()
-        self.planner = MarkedPlanner(dict(pace=pace, uncertainty=1., yaw_limit=1.55,
-                                          tracking_controller=self.tracking_controller,
-                                          min_nonzero_speed_mps=float(min_nonzero_speed_mps),
-                                          lya_v_t_mps=float(lya_v_t_mps)))
-        self.builder = RankedBuilder(BacktrackSteer(self.planner))
-        weights = Path(trajectory624.__file__).with_name('model-h12.json')
-        self.ranker = trajectory624.TrajectorySelector(weights, pace)
+        self.band_planner = band_planner
+        if self.band_planner is None:
+            self.planner = MarkedPlanner(dict(pace=pace, uncertainty=1., yaw_limit=1.55,
+                                              tracking_controller=self.tracking_controller,
+                                              min_nonzero_speed_mps=float(min_nonzero_speed_mps),
+                                              lya_v_t_mps=float(lya_v_t_mps)))
+            self.builder = RankedBuilder(BacktrackSteer(self.planner))
+            weights = Path(trajectory624.__file__).with_name('model-h12.json')
+            self.ranker = trajectory624.TrajectorySelector(weights, pace)
         self.set_pace(pace)
         self.previous_time = None
         self.previous_motion = None
@@ -62,10 +65,12 @@ class Drive:
     def set_pace(self, pace):
         if not np.isfinite(pace) or not 0. < pace <= 6.:
             raise ValueError('target speed must be greater than zero and at most 6 m/s')
-        self.planner.p['pace'] = float(pace)
-        self.ranker.pace = float(pace)
+        self.pace = float(pace)
+        if self.band_planner is None:
+            self.planner.p['pace'] = self.pace
+            self.ranker.pace = self.pace
 
-    def step(self, image, raw, lane, det, sensor, timings=None):
+    def step(self, image, raw, lane, det, sensor, timings=None, *, capture_ns=None):
         """Advance one frame and optionally record wall-clock stage durations in ms."""
         if timings is not None:
             stage_start = perf_counter_ns()
@@ -141,6 +146,25 @@ class Drive:
                 reference = build_reference(evidence)
         if timings is not None:
             stage_start = _record_stage(timings, 'field_road_and_launch', stage_start)
+        if self.band_planner is not None:
+            obs = RecoveryReference(road, objects, speed, yaw, dt, heading, guidance,
+                                    evidence['rear_history']['observed_limit_m'], reference=reference)
+            result = self.band_planner.step(
+                image, raw, lane, det, obs, snapshot['pose'], capture_ns,
+                self.pace, sensor.get('initial_ramp_reference_mps', 0.))
+            self.previous_time = sensor['t']
+            self.previous_motion = (speed, yaw)
+            self.observed_openings = [item['position'] for item in semantic['junctions']]
+            result.update(road_rows=road.tolist(), heading=heading.tolist(),
+                          objects=objects.tolist(), tracks=self.tracker.last['tracks'],
+                          speed_estimate_mps=float(speed), edges=edges['edges'], lines=semantic['lines'],
+                          map=snapshot, map_semantics={k: semantic[k] for k in
+                                                      ('changed_markings', 'changed_gaps', 'changed_repairs')})
+            if field_ground:
+                result.update(obstacle_measurements=measurements, field_road=scene.audit)
+            if timings is not None:
+                _record_stage(timings, 'oa_band_and_checked_control', stage_start)
+            return result
         if self.tracking_controller == 'lya':
             if field_ground:
                 # Visible_z ends at the first missing direct ground section.

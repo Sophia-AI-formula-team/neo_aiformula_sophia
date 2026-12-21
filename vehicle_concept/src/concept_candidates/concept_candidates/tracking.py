@@ -49,11 +49,16 @@ def neo_lya(distance, odom_dx, alpha, beta, omega_t, reference_speed):
 
 
 def tracking_request(z, x, heading, speed, yaw, commands, slope, aa, bb, look, params,
-                     first_depth, capture=None):
+                     first_depth, capture=None, *, path_lateral=None):
     """First iteration optionally retains the exact points used before motor constraints."""
+    def lateral_at(depth):
+        if path_lateral is not None:
+            return path_lateral(depth)
+        return _lateral_at(depth, look, aa, bb, slope)
+
     if params.get('tracking_controller', 'pure_pursuit') == 'pure_pursuit':
         pursuit = z + np.clip(1. + .7*speed, 1.2, 3.)
-        reference = _lateral_at(pursuit, look, aa, bb, slope)
+        reference = lateral_at(pursuit)
         dz, dx = pursuit-z, reference-x
         lateral = dx*np.cos(heading) - dz*np.sin(heading)
         desired = (params['steer_gain']*np.maximum(speed, .5)*2*lateral /
@@ -67,9 +72,9 @@ def tracking_request(z, x, heading, speed, yaw, commands, slope, aa, bb, look, p
         # an independently checked recovery, but never an assumed straight ABC.
         return np.zeros_like(commands), np.zeros_like(commands)
     az = z + first_depth
-    ax = _lateral_at(az, look, aa, bb, slope)
-    bx = _lateral_at(az+1., look, aa, bb, slope)
-    cx = _lateral_at(az+2., look, aa, bb, slope)
+    ax = lateral_at(az)
+    bx = lateral_at(az+1.)
+    cx = lateral_at(az+2.)
     # ROS Pose2D uses y left. A is the target, AB its orientation; the
     # archived withoutkalman_0312 supplies (heading_BC-heading_AB)/0.1.
     ab = np.arctan2(ax-bx, 1.)

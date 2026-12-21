@@ -14,7 +14,8 @@ from rcl_interfaces.msg import SetParametersResult
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import QoSProfile, QoSReliabilityPolicy
+from rclpy.qos import QoSProfile, QoSReliabilityPolicy, qos_profile_sensor_data
+from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import String, UInt8MultiArray
 from std_srvs.srv import Trigger
 
@@ -26,6 +27,7 @@ from concept_yolop.frame_codec import (LOCAL_FRAME_TOPIC, decode_frame_data, dec
 from concept_yolop.geometry import CALIBRATED, HONDA, UNITY
 from .core import Drive
 from .lap_map import encode_map, snapshot_map
+from .oa_adapter import ConceptOa, VIEW_TOPIC
 from .transport import Feedback, StartRamp, native_sensor, ros_command, stamp
 
 CAPTURE_JITTER_NS = 10_000_000
@@ -69,6 +71,9 @@ class DriverNode(Node):
         self.reset_driver()
         self.output = self.create_publisher(TwistStamped, '/concept/auto_cmd', 1)
         self.decisions = self.create_publisher(String, '/concept/decision', 1)
+        self.oa_view = self.create_publisher(Image, VIEW_TOPIC, qos_profile_sensor_data)
+        self.oa_record = self.create_publisher(CompressedImage, VIEW_TOPIC + '/compressed',
+                                               qos_profile_sensor_data)
         self.create_subscription(String, '/concept/vehicle_state', self.state, 10, callback_group=self.telemetry)
         self.create_subscription(String, '/concept/gate/status', self.gate, 1, callback_group=self.telemetry)
         self.onboard_camera = self.declare_parameter('onboard_camera', False).value
@@ -88,7 +93,9 @@ class DriverNode(Node):
         self.create_service(Trigger, '~/lap_map', self.lap_map, callback_group=self.map_callbacks)
 
     def reset_driver(self):
-        self.driver = Drive(self.target, self.tracking_controller, self.min_nonzero, self.lya_v_t)
+        planner = ConceptOa(self.tracking_controller, self.min_nonzero, self.lya_v_t)
+        self.driver = Drive(self.target, self.tracking_controller, self.min_nonzero, self.lya_v_t,
+                            band_planner=planner)
         self.session = uuid4().hex
         self.first_ns = self.last_ns = self.next_ns = None
         self.last_input_ns = None
@@ -280,7 +287,9 @@ class DriverNode(Node):
         now = lambda: self.get_clock().now().nanoseconds
         tic = time.monotonic()
         timing_ms = None
-        decision = dict(schema='concept.decision.v1', session=self.session, frame_id='base_footprint',
+        view = None
+        decision = dict(schema='concept.decision.v1', planner='opti_oa',
+                        session=self.session, frame_id='base_footprint',
                         status='waiting', reason='', stamp=None, capture_age_s=None, sensor_age_s=None,
                         target_speed_mps=self.target, effective_speed_mps=None, selected_index=None,
                         auto_published=False, command_age_at_publish_ms=None,
@@ -361,9 +370,9 @@ class DriverNode(Node):
                 with motor_profile(physical, applied):
                     if self.profile_timing:
                         decision['planner_timing_ms'] = {}
-                        result = self.driver.step(*inputs, timings=decision['planner_timing_ms'])
+                        result = self.driver.step(*inputs, timings=decision['planner_timing_ms'], capture_ns=ns)
                     else:
-                        result = self.driver.step(*inputs)
+                        result = self.driver.step(*inputs, capture_ns=ns)
             except Exception:
                 # A failure after partially updating temporal maps requires a common new epoch.
                 self.locked_reason = 'incomplete planner step; pause the gate and restart the driver'
@@ -378,6 +387,7 @@ class DriverNode(Node):
                 with self.lock:
                     self.start_ramp.brake(capture)
             decision.update(result, command=cmd, status='ok', planner_reason=result.get('reason', ''))
+            view = f['bgr'], optical_frame
             if profile not in (CALIBRATED, HONDA) and not (
                     profile == UNITY and self.get_parameter('use_sim_time').value):
                 decision.update(status='blocked', reason='camera geometry has no validated driving profile')
@@ -409,6 +419,29 @@ class DriverNode(Node):
         if decision['stamp'] is not None:
             decision['capture_age_s'] = (emitted-ns)/1e9
         self.decisions.publish(String(data=json.dumps(decision, allow_nan=False, separators=(',', ':'))))
+        if view is not None and (self.oa_view.get_subscription_count() or self.oa_record.get_subscription_count()):
+            try:
+                self.publish_band_view(ns, *view)
+            except (RuntimeError, ValueError, cv2.error) as exc:
+                self.get_logger().warning('Opti OA image dropped: %s' % exc)
+
+    def publish_band_view(self, ns, source, frame_id):
+        pixels = self.driver.band_planner.render(source)
+        message = Image()
+        message.header.stamp.sec, message.header.stamp.nanosec = divmod(ns, 1_000_000_000)
+        message.header.frame_id = frame_id
+        message.height, message.width = pixels.shape[:2]
+        message.encoding = 'bgr8'
+        message.step = message.width * 3
+        message.data = pixels.tobytes()
+        if self.oa_view.get_subscription_count():
+            self.oa_view.publish(message)
+        if self.oa_record.get_subscription_count():
+            ok, jpeg = cv2.imencode('.jpg', pixels, [cv2.IMWRITE_JPEG_QUALITY, 75])
+            if not ok:
+                raise ValueError('JPEG encoder returned no image')
+            self.oa_record.publish(CompressedImage(
+                header=message.header, format='bgr8; jpeg compressed bgr8', data=jpeg.tobytes()))
 
 
 def main(args=None):

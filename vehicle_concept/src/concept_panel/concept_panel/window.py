@@ -29,7 +29,17 @@ REASONS={'startup':'初始化','output_enabled':'等待恢复自动驾驶','outp
          'camera geometry has no validated driving profile':'相机安装标定尚未通过',
          'Honda mount projection active; ground error unmeasured':'本田安装参数投影已启用 · 地面误差未实测',
          'reverse wheel-feedback sign unverified':'轮速反馈尚未确认能识别倒车方向',
-         'decision exceeded 0.5 s from acquisition':'拍摄到出指令超过 0.5 秒'}
+         'decision exceeded 0.5 s from acquisition':'拍摄到出指令超过 0.5 秒',
+         'full_band':'完整通行带', 'limited_band':'有限通行带',
+         'start_footprint_blocked':'起点车身范围被占用',
+         'insufficient_visible_band':'连续可见通行带不足',
+         'oa_lya_needs_three_points':'通行带长度不足以取到 LYA 的三个目标点',
+         'oa_pursuit_point_outside_band':'预瞄点在已检查通行带之外',
+         'oa_no_concept_road_support':'现有车况与道路观测不足以检查控制指令',
+         'oa_speed_below_concept_floor':'可用速度低于 Concept 的非零下限',
+         'oa_tracking_command_unavailable':'跟踪指令无效',
+         'oa_concept_braking_check_failed':'跟踪指令未通过 Concept 制动检查',
+         'oa_tracking_checked':'已检查 OA 通行带和跟踪指令'}
 
 def reason(value):
     return REASONS.get(value,value) if isinstance(value,str) else '—'
@@ -182,7 +192,7 @@ class Window(W.QWidget):
         root.setSpacing(8)
         title = W.QHBoxLayout()
         title.addWidget(label('驾驶控制台','title'))
-        title.addWidget(label('V6.27.8 · H12 实车候选版','muted'))
+        title.addWidget(label('Concept V6.27.8 · Opti OA','muted'))
         title.addStretch()
         self.connection = label('等待门控','badge')
         title.addWidget(self.connection)
@@ -244,7 +254,8 @@ class Window(W.QWidget):
         self.camera.setAlignment(QtCore.Qt.AlignCenter)
         cam.addWidget(self.camera,1)
         legend = W.QHBoxLayout()
-        for text, color in (('可行候选', '#1e6a54'), ('淘汰候选', '#59646b'), ('最终路线', '#a52770')):
+        for text, color in (('已检查通行带', '#377229'), ('障碍', '#bb3a37'),
+                            ('中心线', '#435754'), ('待验证预览', '#947219')):
             item = label('━  ' + text)
             item.setStyleSheet(f'color:{color};font-weight:650;')
             legend.addWidget(item)
@@ -350,7 +361,7 @@ class Window(W.QWidget):
 
         metrics=W.QHBoxLayout()
         self.metrics={}
-        for key,text in [('speed','轮速估计 · m/s'),('cmd','门控输出 · m/s'),('legal','可行 / 候选'),('lag','距拍摄 · ms')]:
+        for key,text in [('speed','轮速估计 · m/s'),('cmd','门控输出 · m/s'),('legal','通行带'),('lag','距拍摄 · ms')]:
             box,col=card()
             col.addWidget(label(text,'muted'))
             v=label('—','metric')
@@ -468,7 +479,8 @@ class Window(W.QWidget):
             detail = '等待同帧选点'
         else:
             points = self.tracking.frames[self.camera_key]
-            marks = tuple((name, uv) for name, uv in points if uv is not None)
+            if d.get('planner') != 'opti_oa':
+                marks = tuple((name, uv) for name, uv in points if uv is not None)
             detail = 'P 预瞄目标' if mode == 'pure_pursuit' else 'A 目标点 · A→B 给方向 · B→C 看弯势'
             missing = [name for name, uv in points if uv is None]
             if missing:
@@ -516,7 +528,9 @@ class Window(W.QWidget):
             direction = '左转' if yaw > 0 else '右转'
             steer = f'{direction} {abs(yaw):.2f} rad/s' if abs(yaw) >= .005 else '转向 0.00 rad/s'
             description = f'请求速度 {speed:.2f} m/s   ·   {steer}'
-            if decision.get('selected_index') is not None:
+            if decision.get('planner') == 'opti_oa':
+                description += '   ·   ' + reason(decision.get('oa_status'))
+            elif decision.get('selected_index') is not None:
                 description += f"   ·   候选 #{decision['selected_index']}"
             elif decision.get('selected_path'):
                 description += '   ·   恢复路线'
@@ -568,7 +582,14 @@ class Window(W.QWidget):
         self.show_tracking(ros, steady)
         self.metrics['speed'].setText(number(d.get('speed_estimate_mps')))
         self.metrics['cmd'].setText(number(g.get('linear_mps')))
-        self.metrics['legal'].setText(f"{d['feasible_count']} / {len(d.get('candidates',[]))}" if 'feasible_count' in d else '—')
+        if d.get('planner') == 'opti_oa':
+            band_status = d.get('oa_status')
+            self.metrics['legal'].setText(
+                ('完整' if band_status == 'full_band' else '有限') if d.get('oa_band_checked')
+                else ('无' if band_status else '—'))
+        else:
+            self.metrics['legal'].setText(
+                f"{d['feasible_count']} / {len(d.get('candidates',[]))}" if 'feasible_count' in d else '—')
         self.metrics['lag'].setText(number(da*1000,0) if da is not None else '—')
         for key, feed, value in (('target', self.decision, d.get('target_speed_mps')),
                                  ('limit', self.gate, g.get('max_auto_speed_mps'))):

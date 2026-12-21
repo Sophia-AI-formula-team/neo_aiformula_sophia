@@ -18,7 +18,7 @@ import yaml
 
 
 DECISION_TOPIC = '/concept/decision'
-CAMERA_TOPIC = '/concept/perception/overlay/compressed'
+CAMERA_TOPIC = '/concept/view/camera/compressed'
 PANEL_TOPIC = '/concept/panel/screenshot/compressed'
 TOPICS = (
     DECISION_TOPIC, CAMERA_TOPIC, PANEL_TOPIC, '/concept/vehicle_state', '/concept/auto_cmd',
