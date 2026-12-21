@@ -86,3 +86,7 @@
 ### 13:29 Concept 连续输出
 
 [就绪条件、最新帧处理与手柄心跳恢复](continuity/README.md)
+
+### 13:39 Concept 自动录包
+
+[冲突时间线、独立录制话题、装车与隔离复测](record-mirror/README.md)

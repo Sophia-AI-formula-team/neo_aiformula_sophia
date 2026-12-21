@@ -1,0 +1,88 @@
+--- a/src/concept_control_gate/concept_control_gate/node.py
++++ b/src/concept_control_gate/concept_control_gate/node.py
+@@ -120,6 +120,9 @@
+             self.settings[field] = self.declare_parameter(parameter, default).value
+         self.cmd = self.create_publisher(Twist, TWIST_OUT, 1)
+         self.can = self.create_publisher(Frame, CAN_OUT, 1)
++        # Separate best-effort observation stream. No extra reader on CAN_OUT.
++        self.record_can = (self.create_publisher(Frame,'/concept/record/reference_signal',qos_profile_sensor_data)
++                           if self.run_mode=='vehicle' else None)
+         self.status = self.create_publisher(String, '/concept/gate/status', 1)
+         self.create_subscription(String, '/concept/vehicle_state', self.vehicle_state, 1)
+         self.create_subscription(TwistStamped, '/concept/auto_cmd', self.auto, 1)
+@@ -191,6 +194,9 @@
+             self.output_edges.append(dict(self.trace['can_publish'],zero=is_zero,seq=self.edge_number,
+                                           manual=self.gate.manual_held,why=self.gate.reason))
+             self.output_was_zero=is_zero
++        if self.record_can is not None:
++            try:self.record_can.publish(msg)
++            except Exception as exc:self.trace['record_error']=type(exc).__name__
+ 
+     def private_cmd(self, value):
+         cmd = Twist()
+@@ -214,19 +220,22 @@
+         subscribers = [s.node_namespace.rstrip('/') + '/' + s.node_name for s in infos]
+         senders = [ns.rstrip('/') + '/' + name for name, ns in self.get_node_names_and_namespaces()
+                    if 'socket_can_sender' in name or ns.rstrip('/') + '/' + name == self.sender]
+-        # 录制最终帧会增加一个 rosbag2 读者。仍要求唯一发送器和唯一发布者。
+         controllers=[s for s in subscribers if s!='/_ros2cli_rosbag2']
+-        return (controllers == [self.sender] and senders == [self.sender]
+-                and self.count_publishers(self.can.topic_name) == 1 and self.count_publishers(MOTOR_IN) == 1
+-                and self.count_publishers(self.cmd.topic_name) == 1
+-                and self.count_publishers('/concept/auto_cmd') == 1
+-                and self.count_publishers('/concept/decision') == 1
+-                and self.count_publishers('/concept/field/operator') == 1
+-                and self.count_publishers('/concept/vehicle_state') == 1
+-                and self.count_publishers(JOY) == 1
+-                and self.count_publishers('/concept/drive/tracking_cmd') == 0
+-                and all(self.count_publishers('/concept/internal/unused_motor_' + name) == 0
+-                        for name in ('joy', 'session', 'map_status')))
++        required=(self.can.topic_name,MOTOR_IN,self.cmd.topic_name,'/concept/auto_cmd','/concept/decision',
++                '/concept/field/operator','/concept/vehicle_state',JOY)
++        forbidden=('/concept/drive/tracking_cmd',
++                '/concept/internal/unused_motor_joy','/concept/internal/unused_motor_session',
++                '/concept/internal/unused_motor_map_status')
++        if controllers!=[self.sender] or senders!=[self.sender]:
++            self.trace['graph_conflict']=dict(t=self.now(),can_readers=subscribers,senders=senders)
++            return False
++        for topic in required+forbidden:
++            expected=int(topic in required)
++            count=self.count_publishers(topic)
++            if count!=expected:
++                self.trace['graph_conflict']=dict(t=self.now(),topic=topic,count=count,expected=expected)
++                return False
++        return True
+ 
+     def fault(self, reason):
+         self.gate.enabled = False
+--- a/src/concept_field/concept_field/recorder.py
++++ b/src/concept_field/concept_field/recorder.py
+@@ -25,7 +25,7 @@
+     DECISION_TOPIC, CAMERA_TOPIC, TRIPLET_TOPIC, '/concept/vehicle_state', '/concept/auto_cmd', '/concept/field/operator',
+     '/concept/gate/status', '/concept/gate/estop', '/concept/internal/motor_cmd',
+     '/concept/internal/motor_can', '/aiformula_sensing/vehicle_info',
+-    '/aiformula_control/motor_controller/reference_signal',
++    '/concept/record/reference_signal',
+     '/concept/replay/reference_signal', '/aiformula_control/joy_node/joy',
+     '/concept/field/processed_point_a','/concept/field/processed_point_b','/concept/field/processed_point_c',
+     '/concept/lya/raw','/concept/lya/filtered_lane_pose','/concept/lya/filtered_omega_t',
+@@ -106,7 +106,7 @@
+         required.update([TRIPLET_TOPIC,'/concept/lya/raw','/concept/lya/stamped',
+                          '/concept/lya/filtered_lane_pose','/concept/lya/filtered_omega_t',
+                          *['/concept/field/processed_point_'+x for x in 'abc']])
+-    if os.environ.get('CONCEPT_MODE')=='vehicle':required.add('/aiformula_control/motor_controller/reference_signal')
++    if os.environ.get('CONCEPT_MODE')=='vehicle':required.add('/concept/record/reference_signal')
+     if os.environ.get('CONCEPT_MODE')=='replay':required.add('/concept/replay/reference_signal')
+     missing=sorted(topic for topic in required if not actual.get(topic))
+     base=frame_stamps[DECISION_TOPIC] | frame_stamps['/concept/auto_cmd']
+--- a/src/concept_field/concept_field/audit.py
++++ b/src/concept_field/concept_field/audit.py
+@@ -44,7 +44,7 @@
+                     'converter_ready','joy_fresh','state_fresh','view_ready','travel_m','heading_rad')
+             self.write('gate',dict({k:data.get(k) for k in fields},
+                 state_error=trace.get('last_invalid_state'),panel_error=trace.get('panel_rejection'),
+-                can=trace.get('can_publish')))
++                can=trace.get('can_publish'),graph_conflict=trace.get('graph_conflict'),record_error=trace.get('record_error')))
+         new=[]
+         for row in trace.get('recent_requests',()):
+             if row['seq']<=self.latest:
