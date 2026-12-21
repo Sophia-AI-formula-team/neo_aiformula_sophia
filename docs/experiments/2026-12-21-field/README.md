@@ -74,3 +74,7 @@
 ### 13:13 Concept 手柄
 
 [UDP 接入和控制门心跳验证](udp-concept/README.md)
+
+### 13:21 Vmin 手动设置
+
+[双轮起转错时拒收与修复](vmin-override/README.md)

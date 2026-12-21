@@ -1,0 +1,104 @@
+--- a/src/concept_field/concept_field/panel.py
++++ b/src/concept_field/concept_field/panel.py
+@@ -21,7 +21,7 @@
+ 'vmin_done':'Vmin 已测得，松开按钮并等车停稳',
+ 'vmin_probe':'Vmin 直行测量中',
+ 'vmin_feedback_gap':'轮速中断，测量已停止',
+-'vmin_asymmetric':'两轮起转不一致，测量已停止',
++'vmin_asymmetric':'单轮持续未起转，测量已停止',
+ 'vmin_stall':'降档后未能保持转动，未保存',
+ 'probe_time':'测量超时','probe_distance':'达到测量行程上限','probe_yaw':'偏航超限',
+ 
+@@ -174,6 +174,11 @@
+             b.setStyleSheet('QPushButton:checked{background:#15463f;border:1px solid #55d9b6;color:#75f2d0}')
+             self.select[key]=b
+             top.addWidget(b)
++        self.override_btn=W.QPushButton('手动 Vmin')
++        self.override_btn.setFocusPolicy(C.Qt.NoFocus)
++        self.override_btn.setToolTip('手动设置避开电机死区的前进请求下限。不会启动车辆。')
++        self.override_btn.clicked.connect(self.override_vmin)
++        top.addWidget(self.override_btn)
+         self.tune=W.QPushButton('调参')
+         self.tune.setFocusPolicy(C.Qt.NoFocus)
+         self.tune.clicked.connect(self.options)
+@@ -428,11 +433,34 @@
+ 
+     def update_config(self):
+         for key,b in self.select.items():b.setChecked(key==self.settings.controller)
++        self.override_btn.setText('手动 Vmin' if self.settings.measure_only else
++            ('Vmin %.2f'%self.settings.start if self.settings.start==self.settings.sustain else
++             'Vmin %.2f/%.2f'%(self.settings.start,self.settings.sustain)))
+         self.phase.setText('首圈 %.2f   /   飞驰 %.2f m/s'%(self.settings.first,self.settings.flying))
+     def switch_to(self,k):
+         from dataclasses import replace
+         self.update_config()
+         if k!=self.settings.controller:self.configure(replace(self.settings,controller=k))
++    def override_vmin(self):
++        from dataclasses import replace
++        original=self.settings
++        value,ok=W.QInputDialog.getDouble(self,'手动 Vmin',
++            '前进请求下限 (m/s) · 同时设置起步和维持值。\n应用后自动驾驶保持暂停，零速停车不变。',
++            original.start,0.,original.first,2)
++        if not ok:return
++        if value<=0:
++            self.notify('Vmin 必须大于零')
++            return
++        g=self.status
++        if (self.settings!=original or self.held or g.get('vmin_active') or not g.get('paused')
++                or g.get('manual_held') or not g.get('vmin_stopped') or self.requests):
++            self.notify('请等车停稳，松开手柄和测量按钮后重试')
++            return
++        cfg=replace(original,start=value,sustain=value,measure_only=False)
++        if self.configure(cfg):
++            self.audit.write('vmin_manual_request',dict(start=value,sustain=value))
++        else:self.notify('Vmin 未应用，请检查控制门')
++
+     def options(self):
+         dlg=Options(self,self.settings)
+         dlg.exec_()
+@@ -549,6 +577,8 @@
+         self.data['gyro'].setText('%+.3f rad/s'%s['gyro'] if valid else '–')
+         self.data['wheel'].setText(('%.0f / %.0f rpm'%(s['rightRpm'],s['leftRpm'])) if valid else '–')
+         editable=bool(g) and not (extra or g.get('estop') or self.pending_settings)
++        self.override_btn.setEnabled(bool(editable and not self.held and not self.requests
++            and g.get('paused') and g.get('vmin_stopped') and not g.get('vmin_active')))
+         self.tune.setEnabled(editable)
+         for b in self.select.values():b.setEnabled(editable)
+         while self.history and self.history[0]<now-2:
+--- a/src/concept_control_gate/concept_control_gate/floor_probe.py
++++ b/src/concept_control_gate/concept_control_gate/floor_probe.py
+@@ -61,6 +61,7 @@
+         self.start=None
+         self.result=None
+         self.error=''
++        self.partial_since=None
+         self.n=0
+ 
+     def guard(self,now,field,gate,fresh):
+@@ -84,8 +85,15 @@
+         self.last=t
+         if not all(map(math.isfinite,(t,applied,yaw,right,left))) or yaw or min(right,left)<-2 or max(right,left)>48:
+             self.error='probe_speed';return
+-        if abs(right-left)>12:
+-            self.error='vmin_asymmetric';return
++        # Encoder updates need not arrive together. Never increase the step
++        # while only one wheel is rolling, or count this as two-wheel evidence.
++        if min(right,left)<6<=max(right,left):
++            if self.partial_since is None:self.partial_since=t
++            self.moving=self.since=None
++            self.n=0
++            if t-self.partial_since>=.20:self.error='vmin_asymmetric'
++            return
++        self.partial_since=None
+         if applied!=self.command:
+             self.since=self.moving=None
+             self.n=0
+@@ -106,7 +114,7 @@
+             self.n=0
+             if t-self.since>=.22:
+                 if max(abs(right),abs(left))>2:
+-                    if t-self.since>.40:self.error='vmin_asymmetric'
++                    if t-self.since>.40:self.error='vmin_stall'
+                 elif self.command<.50:
+                     self.command=round(self.command+.10,2)
+                     self.since=None
