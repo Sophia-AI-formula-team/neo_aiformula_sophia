@@ -78,3 +78,7 @@
 ### 13:21 Vmin 手动设置
 
 [双轮起转错时拒收与修复](vmin-override/README.md)
+
+### 13:26 自动驾驶中断
+
+[按钮闪烁、UDP 超时和短时归零统计](failures/03-auto-drop/README.md)
