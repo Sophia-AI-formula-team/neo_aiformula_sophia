@@ -106,3 +106,7 @@
 ### 14:08–14:11 原生取帧与隔帧发布
 
 [60 Hz 取帧、30 Hz 发布三组对照](zed-latency/hz6030/README.md)
+
+### 14:13 Concept 正式部署
+
+[60/60 驱动、启动接线及安装后实测](zed-latency/deploy60/README.md)

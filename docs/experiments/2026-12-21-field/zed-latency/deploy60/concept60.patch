@@ -1,0 +1,34 @@
+--- a/src/concept_field/config/allnodes.launch.py
++++ b/src/concept_field/config/allnodes.launch.py
+@@ -63,12 +63,20 @@
+     grab_resolution = LaunchConfiguration("grab_resolution").perform(context)
+     grab_frame_rate = LaunchConfiguration("grab_frame_rate").perform(context)
+     pub_downscale_factor = LaunchConfiguration("pub_downscale_factor").perform(context)
++    # Only this Concept camera process loads the measured 60 Hz component.
++    camera_env = {}
++    if int(grab_frame_rate) == 60 and float(LaunchConfiguration("pub_frame_rate").perform(context)) == 60:
++        folder = Path(get_package_share_directory("concept_field")) / "config"
++        if not (folder / "libzed_camera_component.so").is_file():
++            raise FileNotFoundError("Missing Concept 60 Hz ZED component")
++        camera_env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (str(folder), context.environment.get("LD_LIBRARY_PATH"))))
+     is_valid_fps = check_zedx_available_fps(grab_resolution, grab_frame_rate)
+ 
+     return (
+         Node(
+             package="zed_wrapper",
+             executable="zed_wrapper",
++            additional_env=camera_env,
+             name="zed_node",
+             namespace="/aiformula_sensing",
+             output="screen",
+--- a/src/concept_field/launch/field.launch.py
++++ b/src/concept_field/launch/field.launch.py
+@@ -10,7 +10,7 @@
+           'camera_info_topic':'/aiformula_sensing/zed_node/left/camera_info',
+           'can_interface':'can0','can_ready_timeout_sec':'10','enable_can_fd':'false',
+           'receiver_interval_sec':'0.1','sender_timeout_sec':'0.01',
+-          'grab_resolution':'HD1080','grab_frame_rate':'60','pub_frame_rate':'30.0','pub_downscale_factor':'3.0',
++          'grab_resolution':'HD1080','grab_frame_rate':'60','pub_frame_rate':'60.0','pub_downscale_factor':'3.0',
+           'config_common_path':share('vehicle','config','zedx','common.yaml'),
+           'config_camera_path':share('vehicle','config','zedx','zedx.yaml')}
+     return LaunchDescription([DeclareLaunchArgument(k,default_value=v) for k,v in args.items()]
