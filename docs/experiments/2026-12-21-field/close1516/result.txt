@@ -1,0 +1,19 @@
+2026-12-21T15:21:34+09:00
+PASS forward 1
+PASS reverse 0
+PASS lateral 0
+PASS opposite 0
+PASS straight 0
+PASS wheel_gap 0
+PASS no_road 0
+PASS long_gap 0
+PASS duplicate/out-of-order, interpolation, no extrapolation across wheel loss
+code /home/control/Downloads/field-20261221/bbox1047/stage/install/lib/python3.8/site-packages/concept_field/drive.py
+baseline submitted 0 distance 370.1023277770971 lost 0 matches 0 median None last {'stage': 'collect', 'distance': 370.1023277770971, 'arc': 381.5208781839297, 'valid': False, 'xy': [24.85111189784802, 53.15143254031406], 'heading': 9.071697985245605, 'alpha': 0.0, 'closed': None, 'version': 0, 'refresh': None, 'error': None}
+sensor candidate {'t': 1797827865.0091622, 'across': -2.1163641810504643, 'heading_deg': -8.031022213152408, 'span': 0.509257341422483, 'distance': 272.14229682286884} observations 431
+loop 274.9189557395008 paired 53 total 137 gaps 9 max_gap 71.47515294947762
+version 1 zero quality 84
+310 median 0.9399578376336075 182
+sensor submitted 1 distance 370.00741185318884 lost 19 matches 228 median 0.9266491667396304 last {'stage': 'matched', 'distance': 370.00741185318884, 'arc': 378.112262737886, 'valid': False, 'xy': [40.25797560017274, 51.007076858577], 'heading': 7.566076933394477, 'alpha': 0.0, 'closed': 1797827865.2764502, 'version': 1, 'refresh': None, 'error': None}
+unsupported zero weight 52
+2026-12-21T15:21:51+09:00

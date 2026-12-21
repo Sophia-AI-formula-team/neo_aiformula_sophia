@@ -1,0 +1,188 @@
+--- a/src/concept_field/concept_field/panel.py
++++ b/src/concept_field/concept_field/panel.py
+@@ -196,6 +196,8 @@
+         p.drawText(9,38,'%s  建图 %.1f m'%(status,d['distance']))
+         if 'estimate' in d:
+             p.drawText(9,55,'轮迹估计 %.1f m  %s'%(d['estimate'],'有断点' if d['disconnected'] else ''))
++        if d.get('reference') and d.get('paired') is not None:
++            p.drawText(9,55,'双车道观测 %d / %d  ·  空白处无参考'%(d['paired'],len(d['reference'])))
+         rows=d['sections'];ref=d['reference']
+         yaw=d['yaw'];co=math.cos(yaw);si=math.sin(yaw)
+         def world(z):return [d['x']+co*z[0]-si*z[1],d['y']+si*z[0]+co*z[1]]
+--- a/src/concept_field/concept_field/drive.py
++++ b/src/concept_field/concept_field/drive.py
+@@ -104,6 +104,8 @@
+         self.input_view=self.create_publisher(CompressedImage,"/concept/view/input/compressed",qos)
+         self.overlay=self.create_publisher(CompressedImage,VIEW_TOPIC,qos)
+         from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
++        from .road_memory import SurveyOdometry
++        self.survey_odom=SurveyOdometry()
+         self.state_group=MutuallyExclusiveCallbackGroup()
+         self.create_subscription(String,'/concept/vehicle_state',self.on_state,1,callback_group=self.state_group)
+         self.trail=deque(maxlen=4000)
+@@ -174,6 +176,8 @@
+             self.state=record if record['sample_mode']=='independent_live' and record['valid'] is True else None
+         except (KeyError,ValueError,TypeError):
+             self.state=None
++        try:self.survey_odom.add(self.state)
++        except (KeyError,ValueError,TypeError,ArithmeticError):pass
+ 
+     def error(self,err):
+         now=time.monotonic()
+@@ -247,6 +251,7 @@
+                 # 原图信息缺失或没有空间对比度，S 也必须停。
+                 d=Decision('image_blank')
+             else:
++                self.cycle.ctrl.local.memory.odometry=self.survey_odom
+                 d=self.cycle.step(ns,entry,state,frame['bgr'],frame['road'],frame['lane'],frame)
+                 if d.reason=='processing_fault':self.error(self.cycle.fault)
+             if d.reason in ('geometry_unverified','camera_expired','state_unavailable','image_blank'):
+@@ -382,7 +387,10 @@
+         objects=[[round(float(o.x),2),round(float(o.y),2)] for o in getattr(d,'seen',()) if o.age<.25]
+         return dict(x=x,y=y,yaw=float(m.yaw),distance=float(m.distance),phase=phase,
+                     length=float(m.length) if m.map is not None else None,
+-                    gaps=getattr(m,'gaps_seen',0),version=m.version,match=m.audit.get('match'),
++                    gaps=len(m.map['gaps']) if m.map is not None else getattr(m,'gaps_seen',0),
++                    odom_gaps=self.survey_odom.gaps if hasattr(self,'survey_odom') else 0,
++                    paired=int(m.map['paired'].sum()) if m.map is not None else None,
++                    crossing=getattr(m,'crossing_result',None),version=m.version,match=m.audit.get('match'),
+                     stage='error' if m.failed or m.fault else 'closed' if m.map is not None else
+                           'solving' if m.pending is not None else 'collect',
+                     trail=np.asarray(sampled).round(3).tolist(),sections=sections,reference=reference,
+--- a/src/concept_field/concept_field/road_memory.py
++++ b/src/concept_field/concept_field/road_memory.py
+@@ -57,6 +57,54 @@
+         d=candidate;a=b
+     return d,k,front,side
+ 
++class SurveyOdometry:
++    """Single state callback writer, immutable short history for the camera worker."""
++    def __init__(self):
++        self.samples=()
++        self.gyros=()
++        self.last=0
++        self.x=self.y=self.heading=self.distance=0.
++        self.gaps=0
++
++    def add(self,record):
++        if not record or record.get('sample_mode')!='independent_live' or record.get('valid') is not True:return
++        t,g=record['wheel_source_ns'],record['gyro_source_ns']
++        from .control import WHEEL_METRES_PER_RPM
++        v=(record['leftRpm']+record['rightRpm'])*.5*WHEEL_METRES_PER_RPM
++        r=record['gyro']
++        if not (math.isfinite(v) and math.isfinite(r) and abs(t-g)<=120000000):return
++        if not self.gyros or g>self.gyros[-1][0]:
++            self.gyros=self.gyros[-7:]+((g,r),)
++        if t<=self.last:return
++        yaw=next((a for stamp,a in reversed(self.gyros) if 0<=t-stamp<=120000000),r)
++        dt=(t-self.last)*1e-9
++        if self.last and dt<=.2:
++            ds=v*dt
++            da=yaw*dt
++            self.x+=ds*math.cos(self.heading+da*.5)
++            self.y+=ds*math.sin(self.heading+da*.5)
++            self.heading+=da
++            self.distance+=ds
++        elif self.last:
++            self.gaps+=1
++        self.last=t
++        self.samples=self.samples[-31:]+((t,self.x,self.y,self.heading,self.distance,self.gaps),)
++
++    def at(self,stamp):
++        rows=self.samples
++        for j in range(len(rows)-1,-1,-1):
++            a=rows[j]
++            if a[0]>stamp:continue
++            if j+1<len(rows):
++                b=rows[j+1]
++                if b[5]!=a[5] and stamp!=a[0]:return None
++                u=(stamp-a[0])/(b[0]-a[0])
++                return tuple(a[k]+u*(b[k]-a[k]) for k in range(1,5))+(a[5],)
++            if stamp-a[0]<=120000000:return a[1:]
++            break
++        return None
++
++
+ class Orbit:
+     """按车身观测建立一条可丢弃的路线先验。驶回自建起始截面后才开放查询。"""
+     def __init__(self,enabled=True):
+@@ -86,10 +134,34 @@
+         if self.fault:
+             self.audit=dict(stage='off',reason=self.fault)
+             return
+-        ds=dt*v;da=dt*r
+-        self.distance+=ds
+-        self.xy+=ds*direction(self.yaw+.5*da)
+-        self.yaw+=da
++        if hasattr(self,'odometry'):
++            pose=self.odometry.at(round(t*1e9))
++            if pose is None:
++                self.weight=0.
++                self.audit=dict(stage='odom_gap',valid=False,alpha=0.)
++                return
++            x,y,h,distance,gaps=pose
++            ds=distance-self.distance
++            da=h-getattr(self,"raw_heading",self.yaw)
++            self.raw_heading=h
++            if gaps!=getattr(self,'odom_gaps',gaps):
++                self.previous=self.crossing=None
++                self.weight=0.
++            self.odom_gaps=gaps
++            self.xy[:]=x,y
++            if self.map is not None and hasattr(self,'registration'):
++                # The solver removes the closure residual from its centreline.
++                # Express incoming odometry in the same start-section frame.
++                pivot,anchor,rotation=self.registration
++                self.xy[:]=anchor+rotate(self.xy-pivot,rotation)
++                h+=rotation
++            self.yaw=h
++            self.distance=distance
++        else:
++            ds=dt*v;da=dt*r
++            self.distance+=ds
++            self.xy+=ds*direction(self.yaw+.5*da)
++            self.yaw+=da
+         side=direction(self.yaw+math.pi/2)
+         adj=view.get('adjacent')
+         usable=adj and adj['age']<=.35 and 'fit'in view and adj['observed_m']>2.
+@@ -128,15 +200,24 @@
+             along=dif@direction(h0)
+             across=dif@direction(h0+math.pi/2)
+             previous=self.crossing
++            span=self.arc-getattr(self,'crossing_arc',self.arc)
++            self.crossing_arc=self.arc
+             self.crossing=along
+             aligned=abs(wrap(heading-h0))<math.atan2(w.mean(),2.*w.mean())
+             if (previous is not None and previous<0.<=along and abs(heading-h0)>math.pi
+-                and aligned and abs(across)<w.mean() and self.arc-s0>4.*turn_radius):
++                and aligned and abs(across)<w.mean() and self.arc-s0>4.*turn_radius
++                and (not hasattr(self,'odometry') or (0<=span<w.mean() and ds>0 and along<w.mean()
++                     and abs(previous)<w.mean() and t-self.crossing_time<1.))):
++                self.crossing_result=dict(t=t,across=float(across),heading_deg=math.degrees(wrap(heading-h0)),
++                                          span=float(span),distance=float(self.distance))
++                if hasattr(self,'odometry'):
++                    self.registration=(center.copy(),np.array([x0,y0]),wrap(h0-heading))
+                 self.build(np.asarray(self.history[self.origin:]),turn_radius)
+                 if self.map is not None:
+                     self.close_t=t
+                     self.audit.update(stage='close',closed=t,loop=self.length,misalignment=float(np.linalg.norm(dif)),
+                                       heading_error=float(wrap(heading-h0)))
++            self.crossing_time=t
+             return
+         last=self.map
+         # 只在轮速积分和上一次匹配允许的局部弧段中找相同截面。局部几何不符时自动回退。
+@@ -207,11 +288,13 @@
+         if self.memory.last_t is not None and t-self.memory.last_t>.30:
+             # No extrapolation across missing measurements. Reacquire
+             # local support before reusing any map preference.
++            gap=t-self.memory.last_t
+             self.memory.last_t=None
+             self.memory.previous=None
+             self.memory.proposal=None
+             self.memory.weight=0.
+-            self.memory.crossing=None
++            if not hasattr(self.memory,'odometry') or gap>=1.:
++                self.memory.crossing=None
+             self.memory.gaps_seen=getattr(self.memory,'gaps_seen',0)+1
+         self.memory.push(t,speed,yaw,self.stats,BODY_W,radius)
+         if why=='ok':
