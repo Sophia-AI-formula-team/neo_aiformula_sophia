@@ -1,0 +1,104 @@
+--- a/src/concept_field/concept_field/drive.py
++++ b/src/concept_field/concept_field/drive.py
+@@ -18,6 +18,44 @@
+ from .perception import pixel
+ from .overlay import annotate
+ 
++from dataclasses import replace
++from types import SimpleNamespace
++
++
++def raw_detections(frame):
++    """Detector output before tracking or ground filtering, in input pixels."""
++    rows=[]
++    for box,label,score in zip(frame.get('boxes',()),frame.get('labels',()),frame.get('scores',())):
++        try:
++            a,b,x,y=map(float,box)
++            k=int(label)
++            prob=float(score)
++        except (TypeError,ValueError,OverflowError):
++            continue
++        if x>a and y>b and 0<prob<=1 and np.isfinite([a,b,x,y]).all():
++            rows.append(dict(class_id=k,score=prob,xyxy=[a,b,x,y]))
++    return rows
++
++
++def measurement_view(driver,d,frame,ns,age,feed):
++    """Use the planner's obstacle pipeline with separate, measurement-only history."""
++    from .race27 import Objects,exposure_motion
++    state=getattr(driver,'measurement_state',None)
++    if state is None or state.settings is not driver.settings or not 0<ns-state.stamp<=300_000_000:
++        state=SimpleNamespace(settings=driver.settings,stamp=None,objects=Objects())
++        driver.measurement_state=state
++    dt=(ns-state.stamp)*1e-9 if state.stamp is not None else .1
++    v,w=exposure_motion(state,ns,age,*feed,dt)
++    seen=state.objects.update(frame,frame['road'],frame['lane'],frame['bgr'],dt,v,w)
++    state.stamp=ns
++    occupancy=[dict(label=int(o.kind),raw=int(o.raw_kind),via=o.origin,
++                    box=o.box if not o.age else (),age=float(o.age),hits=int(o.hits),
++                    score=float(o.score),peak=float(o.peak),bound=float(o.radius),
++                    x=float(o.x),y=float(o.y)) for o in seen]
++    return replace(d,seen=seen,report=dict(measure_only=True,occupancy=occupancy,
++                   admission=state.objects.audit))
++
++
+ VIEW_TOPIC='/concept/view/camera/compressed'
+ 
+ 
+@@ -210,6 +248,16 @@
+                 frame['boxes'],frame['labels'],frame['scores']) if int(k)==1 and float(s)>=minimum),reverse=True)
+             d.report['ground_review']=self.controller.objects.review
+             d.report['lateral_motion']=[[o.x,o.y,o.vy,o.age,o.hits] for o in d.seen]
++        # Only the display and recorder see this copy. Never advance control state.
++        if self.settings.measure_only and d.reason=='manual_measurement_only':
++            try:
++                d=measurement_view(self,d,frame,ns,age,feed)
++            except Exception as exc:
++                self.measurement_state=None
++                self.error(exc)
++                d=replace(d,report=dict(measure_only=True,measurement_error=type(exc).__name__))
++        else:
++            self.measurement_state=None
+         from .fast27 import NATIVE
+         audit=dict(geometry_backend='native' if NATIVE else 'numpy',link='inline' if self.inline else 'dds',vision=__import__('os').environ.get('CONCEPT_VISION','B14'),version='2.19.2',controller=self.settings.controller,profile=self.profile,seq=self.count,capture_ns=ns,issued_ns=issued,
+                    config_id=self.config_id,settings=json.loads(self.settings.encode()),
+@@ -226,6 +274,8 @@
+                               prepare=tm.get('decode_and_projection'),codec=(stamp_now-started)/1e6,
+                               transfer=started/1e6-tm.get('local_send_monotonic_ms',started/1e6),
+                               planning=(end-stamp_now)/1e6,request=(issued-ns)/1e6))
++        if self.settings.measure_only:
++            audit['raw_detections']=raw_detections(frame)  # offline diagnostics only
+         self.decisions.publish(String(data=json.dumps(audit,default=lambda v:v.tolist(),separators=(',',':'),allow_nan=False)))
+         if self.overlay.get_subscription_count() or self.input_view.get_subscription_count():
+             with self.ready:
+--- a/src/concept_field/concept_field/overlay.py
++++ b/src/concept_field/concept_field/overlay.py
+@@ -65,6 +65,7 @@
+             cv2.rectangle(im,(a,b),(min(638,x),min(358,y)),col,1,cv2.LINE_AA)
+             cv2.putText(im,'floor / '+{1:'person',91:'cone',3:'car'}.get(raw,'obs'),
+                 (max(1,min(a,543)),max(48,b-3)),0,.36,col,1,cv2.LINE_AA)
++        measuring=d.reason=='manual_measurement_only'
+         focused=[]
+         for o in d.seen:
+             block=o in d.blockers
+@@ -73,13 +74,19 @@
+             pt=(int(np.clip(u,8,631)),int(np.clip(v,54,350)))
+             c=STOP if block else ((145,185,255)if o.age else (30,218,251))
+             box=getattr(o,'box',())
++            if measuring and o.origin in ('occlusion','contour'):
++                # Geometry evidence has no detector confidence. Mark position only.
++                cv2.circle(im,pt,4,(195,195,195),1,cv2.LINE_AA)
++                cv2.putText(im,o.origin.upper(),(max(2,min(535,pt[0]+6)),pt[1]-4),0,.4,(225,225,225),1,cv2.LINE_AA)
++                continue
+             if box and not o.age:
+                 a,b,x,y=box
+                 cv2.rectangle(im,(a,b),(min(x,638),min(y,358)),c,2 if block else 1,cv2.LINE_AA)
+             cv2.circle(im,pt,6 if block else 3,c,2,cv2.LINE_AA)
+             if block or (o.x<8. and abs(o.y)<3.):focused.append((not block,abs(o.x),pt,c,o))
+         for _,_,(x,y),c,o in sorted(focused,key=lambda z:z[:2])[:3]:
+-            name={1:'PERSON',91:'CONE',3:'CAR'}.get(o.raw_kind or o.kind,'OBS')
++            kind=o.kind if measuring else (o.raw_kind or o.kind)
++            name={1:'PERSON',91:'CONE',3:'CAR'}.get(kind,'OBS')
+             suffix=('MEM %.1fs  HI %.2f'%(o.age,o.peak) if o.age else
+                     ('TRK %.3f  HI %.2f'%(o.score,o.peak) if getattr(o,'origin','')=='follow' else
+                      ('NEW ' if getattr(o,'origin','')=='new' else '')+'%.3f'%o.score))
