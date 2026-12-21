@@ -1,0 +1,12 @@
+/home/dependencies/ai-formula-python/yolop-a2/lib/python3.8/site-packages/torch/_utils.py:776: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+  return self.fget.__get__(instance, owner)()
+GPU Orin Torch 2.0.0+nv23.05
+original n=20 predict_ms P50=316.62 P95=319.64 minimum_IoU=1.00000
+half_nhwc n=20 predict_ms P50=52.17 P95=54.01 minimum_IoU=0.99898
+half_nchw n=20 predict_ms P50=49.70 P95=51.64 minimum_IoU=0.99898
+half_graph_nhwc n=20 predict_ms P50=50.12 P95=51.34 minimum_IoU=0.99898
+half_graph_nchw n=20 predict_ms P50=47.28 P95=50.48 minimum_IoU=0.99898
+/home/dependencies/ai-formula-python/yolop-a2/lib/python3.8/site-packages/torch/_utils.py:776: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+  return self.fget.__get__(instance, owner)()
+retest half_graph_nchw n=60 predict_ms P50=46.49 P95=57.10 minimum_IoU=0.99898
+Activated /home/control/aiformula_runtime/yolop-1221-fast-1669a57e1d57 Run yolop --shadow first. No vehicle acceptance.

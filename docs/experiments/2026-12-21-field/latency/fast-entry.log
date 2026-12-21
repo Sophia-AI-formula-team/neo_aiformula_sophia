@@ -1,0 +1,33 @@
+2026-12-21T10:33:11+09:00
+/home/control/aiformula_runtime/yolop-1221-fast-1669a57e1d57
+Kit vectornav-a3.v1 1669a57e1d57f06e18fdc7058251237100fe16f35299fe11b3c7b06107c11f35
+threeway_37 7d2f290373d2cd523427d6cf608ba76694a48a044234a6d21b0119cff05570d0 Short segment trial only
+Local file check only. No ROS or vehicle acceptance.
+/home/control/.xdg-hidden/Desktop/YOLOP.desktop:Exec=/home/control/.local/bin/yolop-launch
+/home/control/.local/share/applications/aiformula-yolop.desktop:Exec=/home/control/.local/bin/yolop-launch
+--- /home/control/aiformula_runtime/yolop-20261221/yolop.launch	2026-12-21 10:04:54.690232447 +0900
++++ yolop.launch	2026-12-21 10:32:48.771776235 +0900
+@@ -2,7 +2,7 @@
+ set -eo pipefail
+ cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
+ kit="$(pwd -P)"
+-if [[ "$kit" == "$HOME/aiformula_runtime/yolop-20261221" && "${1:-}" != --check ]]; then
++if [[ "${1:-}" != --check ]]; then
+     exec 8>>"$HOME/aiformula_runtime/.yolop-install.lock"
+     flock -sn 8 || { echo 'Installation in progress.' >&2; exit 1; }
+ fi
+        node.get_logger().info("Waiting for the camera. Start allnodes in another terminal.")
+            identity=dict(lane_mode='half_graph_nchw',predict_ms=outcome.timings_ms['total'],schema=cat["schema"],profile=name,sha256=cat["profiles"][name]["weight"],
+        accelerate(obj.model, 'half_graph_nchw')
+YOLOP  2026-12-21
+  [1] A3 V14
+  [2] VectorNav Threeway 37 (short segment)
+> A3 V14 a411c983b661d6b26217019a968251c89a6b66c95400e4e7cb78f04a644ca10c
+DRY-RUN ros2 launch launchers yolop_a3.launch.py deployment_root:=/home/control/aiformula_runtime/yolop_a3_v14_20261012 start_camera:=false start_lane_publisher:=false shadow:=false
+YOLOP  2026-12-21
+  [1] A3 V14
+  [2] VectorNav Threeway 37 (short segment)
+> A3 installed weights, launcher and runtime verified
+domain=0 profile=threeway_37 mode=vehicle catalog=1669a57e1d57f06e18fdc7058251237100fe16f35299fe11b3c7b06107c11f35
+DRY-RUN ros2 launch launchers yolop_a3.launch.py deployment_root:=/home/control/aiformula_runtime/yolop-1221-fast-1669a57e1d57/models/threeway_37 start_camera:=false start_lane_publisher:=false shadow:=false device:=cuda score_threshold:=0.5 use_sim_time:=false
+2026-12-21T10:33:14+09:00

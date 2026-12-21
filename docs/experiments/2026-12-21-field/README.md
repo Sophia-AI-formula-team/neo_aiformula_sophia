@@ -19,3 +19,18 @@
 [完整操作时间线](journal/README.md) · [现场回执目录](vehicle/) · [快捷方式](vehicle/desktop-check.log)
 
 [车辆 AX3000 无线连接标准配置](../../vehicle/AX3000.md) · [主分支文档 PR #59](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/pull/59)
+
+## 10:33 Threeway 37 加速切换
+
+[上游脚本说明](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/blob/7f48ada0923217062aa2d5fd0e4e042ee73727ab/docs/experiments/2026-12-21-yolop/LATENCY.md) · [现场适配](latency/field.patch) · [四种方案和独立复测](latency/fast.log) · [入口核对](latency/fast-entry.log)
+
+| 车端预测 | 帧数 | P50 ms | P95 ms |
+|---|---:|---:|---:|
+| 原版 Threeway | 20 | 316.62 | 319.64 |
+| FP16 NHWC | 20 | 52.17 | 54.01 |
+| FP16 NCHW | 20 | 49.70 | 51.64 |
+| FP16 Graph NHWC | 20 | 50.12 | 51.34 |
+| FP16 Graph NCHW | 20 | 47.28 | 50.48 |
+| 选定 Graph NCHW 独立复测 | 60 | 46.49 | 57.10 |
+
+按 20 帧 P95 排序，复测通过后已切换。四张合成图最小 IoU 为 0.99898，非车道输出摘要一致。真实相机到发布的延迟和行驶效果待测。现场入口保留两项菜单、先启感知等待相机的逻辑。回退使用同目录 field_fast.py 的 --rollback，须先停车退出控制和感知。

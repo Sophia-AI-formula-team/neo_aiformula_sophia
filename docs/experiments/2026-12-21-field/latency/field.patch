@@ -1,0 +1,29 @@
+--- yolop_fast.py	2026-12-21 10:31:04.393323616 +0900
++++ field_fast.py	2026-12-21 10:32:18.106615018 +0900
+@@ -12,7 +12,7 @@
+ import tempfile
+ import time
+ 
+-CAT = "45a6bc41f54307fa82744a836772f039ebbde1e46790214191238ea693ec62b5"
++CAT = "4c65709912f4c4f6ec244d7ee27b6f1340fb442556922da5979d83e228e23a11"
+ MODEL = "threeway_37"
+ BASE = Path.home() / "aiformula_runtime"
+ OLD = BASE / "yolop-20261221"
+@@ -87,7 +87,7 @@
+ def validate(root):
+     need(root.resolve(strict=True) == root, root)
+     path = root / "catalog.json"
+-    need(not path.is_symlink() and sha(path) == CAT, "Expected original 1221 catalog")
++    need(not path.is_symlink() and sha(path) == CAT, "Expected installed 1221 field catalog")
+     cat = json.loads(path.read_text(encoding="utf8"))
+     for rel, digest in cat["files"].items():
+         f = root / rel
+@@ -121,7 +121,7 @@
+         "    return obj\n"))
+     put("yolop.launch", once((root/"yolop.launch").read_text(encoding="utf8"),
+         'if [[ "$kit" == "$HOME/aiformula_runtime/yolop-20261221" && ',
+-        'if [[ ') .replace('Threeway 37 (short segment)', 'Threeway 37 '+mode+' (short segment)'))
++        'if [[ '))
+     node = once((root/"vehicle_node.py").read_text(encoding="utf8"), "identity=dict(schema=",
+         "identity=dict(lane_mode="+repr(mode)+",predict_ms=outcome.timings_ms['total'],schema=")
+     node = once(node, "            self.identity.publish(",
