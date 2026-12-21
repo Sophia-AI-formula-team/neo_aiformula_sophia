@@ -110,3 +110,7 @@
 ### 14:13 Concept 正式部署
 
 [60/60 驱动、启动接线及安装后实测](zed-latency/deploy60/README.md)
+
+### 14:14–14:17 首圈闭合复盘
+
+[实车轨迹、复位时间、观测缺口与离线求解](loop-review/README.md)
