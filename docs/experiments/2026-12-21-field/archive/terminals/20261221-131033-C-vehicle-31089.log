@@ -1,0 +1,264 @@
+[INFO] [launch]: All log files can be found below /home/control/.ros/log/2026-12-21-13-10-34-034141-control-desktop-31089
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: Concept Field 2.19.2 / C / vehicle / output initially OFF
+[INFO] [allnodes.can_ready]: Waiting up to 10.0s for CAN interface 'can0'
+[INFO] [allnodes.can_ready]: CAN interface 'can0' is ready
+[INFO] [gyro_odometry_publisher-6]: process started with pid [31289]
+[INFO] [robot_state_publisher-1]: process started with pid [31279]
+[INFO] [joint_state_publisher-2]: process started with pid [31281]
+[INFO] [zed_wrapper-3]: process started with pid [31283]
+[INFO] [vectornav-4]: process started with pid [31285]
+[INFO] [vn_sensor_msgs-5]: process started with pid [31287]
+[INFO] [joy_node-7]: process started with pid [31291]
+[INFO] [field_throttle-8]: process started with pid [31293]
+[INFO] [socket_can_receiver_node_exe-9]: process started with pid [31295]
+[INFO] [socket_can_sender_node_exe-10]: process started with pid [31297]
+[INFO] [motor_controller-11]: process started with pid [31299]
+[INFO] [concept_vehicle_state-12]: process started with pid [31306]
+[INFO] [concept_control_gate-13]: process started with pid [31362]
+[INFO] [field_drive-14]: process started with pid [31370]
+[INFO] [field_panel-15]: process started with pid [31377]
+[robot_state_publisher-1] Parsing robot urdf xml string.
+[robot_state_publisher-1] Link base_link had 4 children
+[robot_state_publisher-1] Link caster_back_link had 0 children
+[robot_state_publisher-1] Link wheel_left_link had 0 children
+[robot_state_publisher-1] Link wheel_right_link had 0 children
+[robot_state_publisher-1] Link zed_camera_link had 1 children
+[robot_state_publisher-1] Link zed_camera_center had 2 children
+[robot_state_publisher-1] Link zed_left_camera_frame had 1 children
+[robot_state_publisher-1] Link zed_left_camera_optical_frame had 0 children
+[robot_state_publisher-1] Link zed_right_camera_frame had 1 children
+[robot_state_publisher-1] Link zed_right_camera_optical_frame had 0 children
+[robot_state_publisher-1] [INFO] [1797826236.900332407] [aiformula_sensing.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-1] [INFO] [1797826236.900641209] [aiformula_sensing.robot_state_publisher]: got segment base_link
+[robot_state_publisher-1] [INFO] [1797826236.900659417] [aiformula_sensing.robot_state_publisher]: got segment caster_back_link
+[robot_state_publisher-1] [INFO] [1797826236.900667097] [aiformula_sensing.robot_state_publisher]: got segment wheel_left_link
+[robot_state_publisher-1] [INFO] [1797826236.902110627] [aiformula_sensing.robot_state_publisher]: got segment wheel_right_link
+[robot_state_publisher-1] [INFO] [1797826236.902156771] [aiformula_sensing.robot_state_publisher]: got segment zed_camera_center
+[robot_state_publisher-1] [INFO] [1797826236.902174787] [aiformula_sensing.robot_state_publisher]: got segment zed_camera_link
+[robot_state_publisher-1] [INFO] [1797826236.902181603] [aiformula_sensing.robot_state_publisher]: got segment zed_left_camera_frame
+[robot_state_publisher-1] [INFO] [1797826236.902189059] [aiformula_sensing.robot_state_publisher]: got segment zed_left_camera_optical_frame
+[robot_state_publisher-1] [INFO] [1797826236.902195651] [aiformula_sensing.robot_state_publisher]: got segment zed_right_camera_frame
+[robot_state_publisher-1] [INFO] [1797826236.902201795] [aiformula_sensing.robot_state_publisher]: got segment zed_right_camera_optical_frame
+[vectornav-4] [INFO] [1797826236.905378745] [aiformula_sensing.vectornav]: Set port to ASYNCY_LOW_LATENCY
+[socket_can_receiver_node_exe-9] [INFO] [1797826236.901543519] [aiformula_sensing.socket_can_receiver]: interface: can0
+[socket_can_receiver_node_exe-9] [INFO] [1797826236.901680736] [aiformula_sensing.socket_can_receiver]: use bus time: 0
+[socket_can_receiver_node_exe-9] [INFO] [1797826236.901697024] [aiformula_sensing.socket_can_receiver]: can fd enabled: false
+[socket_can_receiver_node_exe-9] [INFO] [1797826236.901705504] [aiformula_sensing.socket_can_receiver]: interval(s): 0.100000
+[socket_can_sender_node_exe-10] [INFO] [1797826236.915786495] [aiformula_control.socket_can_sender]: interface: can0
+[socket_can_sender_node_exe-10] [INFO] [1797826236.915955008] [aiformula_control.socket_can_sender]: can fd enabled: false
+[socket_can_sender_node_exe-10] [INFO] [1797826236.915971392] [aiformula_control.socket_can_sender]: timeout(s): 0.010000
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.894714609] [aiformula_sensing.gyro_odometry_publisher]: [printParam] ===============[0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.894894290] [aiformula_sensing.gyro_odometry_publisher]: (launch)[0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.895518710] [aiformula_sensing.gyro_odometry_publisher]:   odom_frame_id_    = odom[0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.895543254] [aiformula_sensing.gyro_odometry_publisher]:   vehicle_frame_id_ = base_footprint[0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.895556246] [aiformula_sensing.gyro_odometry_publisher]: ============================
+[gyro_odometry_publisher-6] [0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.902849000] [aiformula_sensing.gyro_odometry_publisher]: [printParam] ===============[0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.902946600] [aiformula_sensing.gyro_odometry_publisher]: (gyro_odometry_publisher.yaml)[0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.902977193] [aiformula_sensing.gyro_odometry_publisher]:   publish_timer_loop_duration_ = 10 [msec][0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.902997161] [aiformula_sensing.gyro_odometry_publisher]: (wheel.yaml)[0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.903009001] [aiformula_sensing.gyro_odometry_publisher]:   wheel_diameter_ = 0.254 [m][0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.903082953] [aiformula_sensing.gyro_odometry_publisher]:   wheel_tread_    = 0.600 [m][0m
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.903103753] [aiformula_sensing.gyro_odometry_publisher]: ============================
+[gyro_odometry_publisher-6] [0m
+[socket_can_receiver_node_exe-9] [INFO] [1797826236.949255265] [aiformula_sensing.socket_can_receiver]: applied filters: 0:0
+[gyro_odometry_publisher-6] [0m[INFO] [1797826236.973078210] [aiformula_sensing.gyro_odometry_publisher]: Subscribe Imu ![0m
+[vectornav-4] [INFO] [1797826236.992899976] [aiformula_sensing.vectornav]: Connected to /dev/serial/by-id/usb-FTDI_USB-RS232-WE_AV0LG0YM-if00-port0 @ 115200 baud
+[vectornav-4] [INFO] [1797826236.992998569] [aiformula_sensing.vectornav]: Model: VN-200T-CR
+[vectornav-4] [INFO] [1797826236.993011753] [aiformula_sensing.vectornav]: Firmware Version: 2.1.0.0
+[vectornav-4] [INFO] [1797826236.993019913] [aiformula_sensing.vectornav]: Hardware Version : 3
+[vectornav-4] [INFO] [1797826236.993026409] [aiformula_sensing.vectornav]: Serial Number : [redacted]
+[vectornav-4] [INFO] [1797826236.993032265] [aiformula_sensing.vectornav]: User Tag : ""
+[zed_wrapper-3] [INFO] [1797826237.011785287] [aiformula_sensing.zed_node]: ********************************
+[zed_wrapper-3] [INFO] [1797826237.012014281] [aiformula_sensing.zed_node]:       ZED Camera Component
+[zed_wrapper-3] [INFO] [1797826237.012033097] [aiformula_sensing.zed_node]: ********************************
+[zed_wrapper-3] [INFO] [1797826237.012045353] [aiformula_sensing.zed_node]:  * namespace: /aiformula_sensing
+[zed_wrapper-3] [INFO] [1797826237.012056201] [aiformula_sensing.zed_node]:  * node name: zed_node
+[zed_wrapper-3] [INFO] [1797826237.012066601] [aiformula_sensing.zed_node]: ********************************
+[gyro_odometry_publisher-6] [0m[INFO] [1797826237.051616276] [aiformula_sensing.gyro_odometry_publisher]: Subscribe Can Frame ![0m
+[zed_wrapper-3] [INFO] [1797826237.062269340] [aiformula_sensing.zed_node]: *** DEBUG parameters ***
+[zed_wrapper-3] [INFO] [1797826237.062454206] [aiformula_sensing.zed_node]:  * SDK Verbose: 0
+[zed_wrapper-3] [INFO] [1797826237.062499518] [aiformula_sensing.zed_node]:  * Debug Common: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062520190] [aiformula_sensing.zed_node]:  * Debug Simulation: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062539390] [aiformula_sensing.zed_node]:  * Debug Video/Depth: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062554302] [aiformula_sensing.zed_node]:  * Debug Control settings: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062567582] [aiformula_sensing.zed_node]:  * Debug Point Cloud: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062579934] [aiformula_sensing.zed_node]:  * Debug GNSS: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062598175] [aiformula_sensing.zed_node]:  * Debug Positional Tracking: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062611903] [aiformula_sensing.zed_node]:  * Debug sensors: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062624255] [aiformula_sensing.zed_node]:  * Debug Mapping: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062636671] [aiformula_sensing.zed_node]:  * Debug Object Detection: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062651775] [aiformula_sensing.zed_node]:  * Debug Body Tracking: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062664127] [aiformula_sensing.zed_node]:  * Debug Streaming: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062675487] [aiformula_sensing.zed_node]:  * Debug ROI: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062687167] [aiformula_sensing.zed_node]:  * Debug Advanced: FALSE
+[zed_wrapper-3] [INFO] [1797826237.062724927] [aiformula_sensing.zed_node]: *** GENERAL parameters ***
+[zed_wrapper-3] [INFO] [1797826237.062789632] [aiformula_sensing.zed_node]:  * Camera model: zedx - ZED X
+[zed_wrapper-3] [INFO] [1797826237.062822816] [aiformula_sensing.zed_node]:  * Camera name: zed
+[zed_wrapper-3] [INFO] [1797826237.062847520] [aiformula_sensing.zed_node]:  * Camera SN: 0
+[zed_wrapper-3] [INFO] [1797826237.062866528] [aiformula_sensing.zed_node]:  * Camera timeout [sec]: 5
+[zed_wrapper-3] [INFO] [1797826237.062883584] [aiformula_sensing.zed_node]:  * Camera reconnection temptatives: 5
+[zed_wrapper-3] [INFO] [1797826237.062904641] [aiformula_sensing.zed_node]:  * Camera framerate: 60
+[zed_wrapper-3] [INFO] [1797826237.062922273] [aiformula_sensing.zed_node]:  * GPU ID: -1
+[zed_wrapper-3] [INFO] [1797826237.062949377] [aiformula_sensing.zed_node]:  * Camera resolution: HD1080
+[zed_wrapper-3] [INFO] [1797826237.062971585] [aiformula_sensing.zed_node]:  * Publishing resolution: CUSTOM
+[zed_wrapper-3] [INFO] [1797826237.063021921] [aiformula_sensing.zed_node]:  * Publishing downscale factor: 3
+[zed_wrapper-3] [INFO] [1797826237.063052386] [aiformula_sensing.zed_node]:  * OpenCV custom calibration:
+[zed_wrapper-3] [INFO] [1797826237.063070434] [aiformula_sensing.zed_node]:  * Camera self calibration: TRUE
+[zed_wrapper-3] [INFO] [1797826237.063086850] [aiformula_sensing.zed_node]:  * Camera flip: FALSE
+[zed_wrapper-3] [INFO] [1797826237.063106594] [aiformula_sensing.zed_node]:  * [DYN] Publish framerate [Hz]:  30
+[zed_wrapper-3] [INFO] [1797826237.063121250] [aiformula_sensing.zed_node]: *** VIDEO parameters ***
+[zed_wrapper-3] [INFO] [1797826237.063138338] [aiformula_sensing.zed_node]:  * [DYN] Saturation: 4
+[zed_wrapper-3] [INFO] [1797826237.063154370] [aiformula_sensing.zed_node]:  * [DYN] Sharpness: 4
+[zed_wrapper-3] [INFO] [1797826237.063170466] [aiformula_sensing.zed_node]:  * [DYN] Gamma: 8
+[zed_wrapper-3] [INFO] [1797826237.063185315] [aiformula_sensing.zed_node]:  * [DYN] Auto Exposure/Gain: TRUE
+[zed_wrapper-3] [INFO] [1797826237.063202915] [aiformula_sensing.zed_node]:  * [DYN] Exposure: 80
+[zed_wrapper-3] [INFO] [1797826237.063217923] [aiformula_sensing.zed_node]:  * [DYN] Gain: 80
+[zed_wrapper-3] [INFO] [1797826237.063233155] [aiformula_sensing.zed_node]:  * [DYN] Auto White Balance: TRUE
+[zed_wrapper-3] [INFO] [1797826237.063248195] [aiformula_sensing.zed_node]:  * [DYN] White Balance Temperature: 42
+[zed_wrapper-3] [INFO] [1797826237.063264035] [aiformula_sensing.zed_node]:  * [DYN] ZED X Exposure time: 16000
+[zed_wrapper-3] [INFO] [1797826237.063342468] [aiformula_sensing.zed_node]:  * [DYN] ZED X Auto Exp. time range min: 28
+[zed_wrapper-3] [INFO] [1797826237.063362180] [aiformula_sensing.zed_node]:  * [DYN] ZED X Auto Exp. time range max: 30000
+[zed_wrapper-3] [INFO] [1797826237.063381412] [aiformula_sensing.zed_node]:  * [DYN] ZED X Exposure comp.: 50
+[zed_wrapper-3] [INFO] [1797826237.063396644] [aiformula_sensing.zed_node]:  * [DYN] ZED X Analog Gain: 1255
+[zed_wrapper-3] [INFO] [1797826237.063422340] [aiformula_sensing.zed_node]:  * [DYN] ZED X Auto Analog Gain range min: 1000
+[zed_wrapper-3] [INFO] [1797826237.063438180] [aiformula_sensing.zed_node]:  * [DYN] ZED X Auto Analog Gain range max: 16000
+[zed_wrapper-3] [INFO] [1797826237.063456356] [aiformula_sensing.zed_node]:  * [DYN] ZED X Digital Gain: 1
+[zed_wrapper-3] [INFO] [1797826237.063472676] [aiformula_sensing.zed_node]:  * [DYN] ZED X Auto Digital Gain range min: 1
+[zed_wrapper-3] [INFO] [1797826237.063491141] [aiformula_sensing.zed_node]:  * [DYN] ZED X Auto Digital Gain range max: 256
+[zed_wrapper-3] [INFO] [1797826237.063507397] [aiformula_sensing.zed_node]:  * [DYN] ZED X Auto Digital Gain range max: 50
+[zed_wrapper-3] [INFO] [1797826237.063518981] [aiformula_sensing.zed_node]: *** DEPTH parameters ***
+[zed_wrapper-3] [INFO] [1797826237.063546213] [aiformula_sensing.zed_node]:  * Depth mode: NONE - DEPTH DISABLED
+[zed_wrapper-3] [INFO] [1797826237.063562597] [aiformula_sensing.zed_node]: *** SENSORS STACK parameters ***
+[zed_wrapper-3] [INFO] [1797826237.063580869] [aiformula_sensing.zed_node]:  * Broadcast IMU TF [not for ZED]: TRUE
+[zed_wrapper-3] [INFO] [1797826237.063618405] [aiformula_sensing.zed_node]:  * Sensors Camera Sync: FALSE
+[zed_wrapper-3] [INFO] [1797826237.063638822] [aiformula_sensing.zed_node]:  * Sensors publishing rate: 200 Hz
+[zed_wrapper-3] [INFO] [1797826237.063652358] [aiformula_sensing.zed_node]: *** Streaming Server parameters ***
+[zed_wrapper-3] [INFO] [1797826237.063668742] [aiformula_sensing.zed_node]:  * Streaming Server enabled: FALSE
+[zed_wrapper-3] [INFO] [1797826237.063684230] [aiformula_sensing.zed_node]:  * Stream codec: H264
+[zed_wrapper-3] [INFO] [1797826237.063703526] [aiformula_sensing.zed_node]:  * Stream port:30000
+[zed_wrapper-3] [INFO] [1797826237.063719750] [aiformula_sensing.zed_node]:  * Stream bitrate: 12500
+[zed_wrapper-3] [INFO] [1797826237.063735910] [aiformula_sensing.zed_node]:  * Stream GOP size: -1
+[zed_wrapper-3] [INFO] [1797826237.063750822] [aiformula_sensing.zed_node]:  * Stream Chunk size: 16084
+[zed_wrapper-3] [INFO] [1797826237.063767430] [aiformula_sensing.zed_node]:  * Adaptive bitrate: FALSE
+[zed_wrapper-3] [INFO] [1797826237.063783591] [aiformula_sensing.zed_node]:  * Target frame rate:0
+[zed_wrapper-3] [INFO] [1797826237.063793895] [aiformula_sensing.zed_node]: *** Advanced parameters ***
+[zed_wrapper-3] [INFO] [1797826237.063809447] [aiformula_sensing.zed_node]:  * Thread sched. policy: SCHED_BATCH
+[zed_wrapper-3] [INFO] [1797826237.063874407] [aiformula_sensing.zed_node]: *** SERVICES ***
+[zed_wrapper-3] [INFO] [1797826237.064903054] [aiformula_sensing.zed_node]:  * '/aiformula_sensing/zed_node/enable_streaming'
+[zed_wrapper-3] [INFO] [1797826237.066012598] [aiformula_sensing.zed_node]:  * '/aiformula_sensing/zed_node/start_svo_rec'
+[zed_wrapper-3] [INFO] [1797826237.066488697] [aiformula_sensing.zed_node]:  * '/aiformula_sensing/zed_node/stop_svo_rec'
+[zed_wrapper-3] [INFO] [1797826237.066881915] [aiformula_sensing.zed_node]:  * '/aiformula_sensing/zed_node/set_roi'
+[zed_wrapper-3] [INFO] [1797826237.067167261] [aiformula_sensing.zed_node]:  * '/aiformula_sensing/zed_node/reset_roi'
+[zed_wrapper-3] [INFO] [1797826237.067209854] [aiformula_sensing.zed_node]: ***** STARTING CAMERA *****
+[zed_wrapper-3] [INFO] [1797826237.067238590] [aiformula_sensing.zed_node]: ZED SDK Version: 4.1.4 - Build 93785_853f2635
+[zed_wrapper-3] [INFO] [1797826237.071796381] [aiformula_sensing.zed_node]: *** CAMERA OPENING ***
+[zed_wrapper-3] [INFO] [1797826237.071855389] [aiformula_sensing.zed_node]: Disable async recovery for GMSL2 cameras
+[vectornav-4] [INFO] [1797826237.093835730] [aiformula_sensing.vectornav]: GPS Mode       : 0
+[vectornav-4] [INFO] [1797826237.093942226] [aiformula_sensing.vectornav]: GPS PPS Source : 0
+[vectornav-4] [INFO] [1797826237.098815123] [aiformula_sensing.vectornav]: GPS Offset     : (0.000000, 0.000000, 0.000000)
+[vectornav-4] [INFO] [1797826237.124239839] [aiformula_sensing.vectornav]: Reconnect Timeout : 500
+[gyro_odometry_publisher-6] [0m[INFO] [1797826237.173121961] [aiformula_sensing.gyro_odometry_publisher]: Publish Odometry ![0m
+[zed_wrapper-3] [INFO] [1797826241.089830459] [aiformula_sensing.zed_node]: ZED SDK running on GPU #0
+[zed_wrapper-3] [INFO] [1797826241.089961276] [aiformula_sensing.zed_node]:  * Camera Model  -> ZED X
+[zed_wrapper-3] [INFO] [1797826241.089986620] [aiformula_sensing.zed_node]:  * Serial Number -> [redacted]
+[zed_wrapper-3] [INFO] [1797826241.090012573] [aiformula_sensing.zed_node]:  * Focal Lenght -> 2.21385 mm
+[zed_wrapper-3] [INFO] [1797826241.090044445] [aiformula_sensing.zed_node]:  * Input	 -> GMSL input type
+[zed_wrapper-3] [INFO] [1797826241.090067165] [aiformula_sensing.zed_node]:  * Camera FW Version  -> 2001
+[zed_wrapper-3] [INFO] [1797826241.090081757] [aiformula_sensing.zed_node]:  * Sensors FW Version -> 1000
+[zed_wrapper-3] [INFO] [1797826241.090179070] [aiformula_sensing.zed_node]:  * Camera grab frame size -> 1920x1080
+[zed_wrapper-3] [INFO] [1797826241.090203038] [aiformula_sensing.zed_node]:  * Publishing frame size  -> 640x360
+[zed_wrapper-3] [INFO] [1797826241.090265278] [aiformula_sensing.zed_node]: *** TF FRAMES ***
+[zed_wrapper-3] [INFO] [1797826241.090285054] [aiformula_sensing.zed_node]:  * Map			-> map
+[zed_wrapper-3] [INFO] [1797826241.090296031] [aiformula_sensing.zed_node]:  * Odometry		-> odom
+[zed_wrapper-3] [INFO] [1797826241.090305183] [aiformula_sensing.zed_node]:  * Base			->
+[zed_wrapper-3] [INFO] [1797826241.090313311] [aiformula_sensing.zed_node]:  * Camera			-> zed_camera_center
+[zed_wrapper-3] [INFO] [1797826241.090321791] [aiformula_sensing.zed_node]:  * Left			-> zed_left_camera_frame
+[zed_wrapper-3] [INFO] [1797826241.090329535] [aiformula_sensing.zed_node]:  * Left Optical		-> zed_left_camera_optical_frame
+[zed_wrapper-3] [INFO] [1797826241.090344223] [aiformula_sensing.zed_node]:  * RGB			-> zed_left_camera_frame
+[zed_wrapper-3] [INFO] [1797826241.090355327] [aiformula_sensing.zed_node]:  * RGB Optical		-> zed_left_camera_optical_frame
+[zed_wrapper-3] [INFO] [1797826241.090373983] [aiformula_sensing.zed_node]:  * Right			-> zed_right_camera_frame
+[zed_wrapper-3] [INFO] [1797826241.090382815] [aiformula_sensing.zed_node]:  * Right Optical		-> zed_right_camera_optical_frame
+[zed_wrapper-3] [INFO] [1797826241.090391327] [aiformula_sensing.zed_node]:  * IMU			-> zed_imu_link
+[zed_wrapper-3] [INFO] [1797826241.090447552] [aiformula_sensing.zed_node]: *** PUBLISHED TOPICS ***
+[zed_wrapper-3] [INFO] [1797826241.097995443] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb/image_rect_color
+[zed_wrapper-3] [INFO] [1797826241.098066995] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb/camera_info
+[zed_wrapper-3] [INFO] [1797826241.102010126] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb_gray/image_rect_gray
+[zed_wrapper-3] [INFO] [1797826241.102085198] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb_gray/camera_info
+[zed_wrapper-3] [INFO] [1797826241.104759136] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb_raw/image_raw_color
+[zed_wrapper-3] [INFO] [1797826241.104837121] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb_raw/camera_info
+[zed_wrapper-3] [INFO] [1797826241.108549370] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb_raw_gray/image_raw_gray
+[zed_wrapper-3] [INFO] [1797826241.110241509] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/rgb_raw_gray/camera_info
+[zed_wrapper-3] [INFO] [1797826241.112262067] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left/image_rect_color
+[zed_wrapper-3] [INFO] [1797826241.112348403] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left/camera_info
+[zed_wrapper-3] [INFO] [1797826241.116381775] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left_gray/image_rect_gray
+[zed_wrapper-3] [INFO] [1797826241.117357813] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left_gray/camera_info
+[zed_wrapper-3] [INFO] [1797826241.121659314] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left_raw/image_raw_color
+[zed_wrapper-3] [INFO] [1797826241.121726547] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left_raw/camera_info
+[zed_wrapper-3] [INFO] [1797826241.126301234] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left_raw_gray/image_raw_gray
+[zed_wrapper-3] [INFO] [1797826241.126375602] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left_raw_gray/camera_info
+[zed_wrapper-3] [INFO] [1797826241.130575663] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right/image_rect_color
+[zed_wrapper-3] [INFO] [1797826241.130748112] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right/camera_info
+[zed_wrapper-3] [INFO] [1797826241.134938540] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right_gray/image_rect_gray
+[zed_wrapper-3] [INFO] [1797826241.135002764] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right_gray/camera_info
+[zed_wrapper-3] [INFO] [1797826241.138488868] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right_raw/image_raw_color
+[zed_wrapper-3] [INFO] [1797826241.138704357] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right_raw/camera_info
+[zed_wrapper-3] [INFO] [1797826241.142542687] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right_raw_gray/image_raw_gray
+[zed_wrapper-3] [INFO] [1797826241.142605120] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/right_raw_gray/camera_info
+[zed_wrapper-3] [INFO] [1797826241.144028777] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/stereo/image_rect_color
+[zed_wrapper-3] [INFO] [1797826241.146112535] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/stereo_raw/image_raw_color
+[zed_wrapper-3] [INFO] [1797826241.149259949] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/imu
+[zed_wrapper-3] [INFO] [1797826241.151288250] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/imu/data_raw
+[zed_wrapper-3] [INFO] [1797826241.153555978] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/temperature/imu
+[zed_wrapper-3] [INFO] [1797826241.156147355] [aiformula_sensing.zed_node]: Advertised on topic: /aiformula_sensing/zed_node/left_cam_imu_transform
+[zed_wrapper-3] [INFO] [1797826241.156247772] [aiformula_sensing.zed_node]: Camera-IMU Translation:
+[zed_wrapper-3]  0 -0.035649 -0.000147
+[zed_wrapper-3] [INFO] [1797826241.156408765] [aiformula_sensing.zed_node]: Camera-IMU Rotation:
+[zed_wrapper-3] FFFF477F57F0
+[zed_wrapper-3] 0.999940 -0.010457 -0.003251
+[zed_wrapper-3] 0.010465 0.999943 0.002221
+[zed_wrapper-3] 0.003227 -0.002254 0.999992
+[zed_wrapper-3]
+[zed_wrapper-3] [INFO] [1797826241.156462173] [aiformula_sensing.zed_node]: *** Subscribers ***
+[field_drive-14] [INFO] [1797826248.331607205] [concept_yolop]: /home/conceptws/YOLOP_D/b1.pth device=cuda, native FP32 decoder input channels=()
+[joy_node-7] [INFO] [1797826419.051449682] [rclcpp]: signal_handler(signal_value=2)
+[INFO] [joy_node-7]: process has finished cleanly [pid 31291]
+[field_drive-14] [WARN] [1797826787.679258914] [concept_yolop]: Dropped unusable camera stamp before inference: source age 273.4 ms, dropped 1 total
+[INFO] [field_panel-15]: process has finished cleanly [pid 31377]
+[INFO] [field_drive-14]: sending signal 'SIGINT' to process[field_drive-14]
+[INFO] [concept_control_gate-13]: sending signal 'SIGINT' to process[concept_control_gate-13]
+[INFO] [concept_vehicle_state-12]: sending signal 'SIGINT' to process[concept_vehicle_state-12]
+[INFO] [motor_controller-11]: sending signal 'SIGINT' to process[motor_controller-11]
+[INFO] [socket_can_sender_node_exe-10]: sending signal 'SIGINT' to process[socket_can_sender_node_exe-10]
+[INFO] [socket_can_receiver_node_exe-9]: sending signal 'SIGINT' to process[socket_can_receiver_node_exe-9]
+[INFO] [field_throttle-8]: sending signal 'SIGINT' to process[field_throttle-8]
+[INFO] [gyro_odometry_publisher-6]: sending signal 'SIGINT' to process[gyro_odometry_publisher-6]
+[INFO] [vn_sensor_msgs-5]: sending signal 'SIGINT' to process[vn_sensor_msgs-5]
+[INFO] [socket_can_sender_node_exe-10]: process has finished cleanly [pid 31297]
+[INFO] [vectornav-4]: sending signal 'SIGINT' to process[vectornav-4]
+[INFO] [zed_wrapper-3]: sending signal 'SIGINT' to process[zed_wrapper-3]
+[INFO] [joint_state_publisher-2]: sending signal 'SIGINT' to process[joint_state_publisher-2]
+[INFO] [robot_state_publisher-1]: sending signal 'SIGINT' to process[robot_state_publisher-1]
+[socket_can_sender_node_exe-10] [INFO] [1797826915.371197181] [rclcpp]: signal_handler(signal_value=2)
+[socket_can_receiver_node_exe-9] [INFO] [1797826915.386028513] [rclcpp]: signal_handler(signal_value=2)
+[socket_can_receiver_node_exe-9] terminate called without an active exception
+[gyro_odometry_publisher-6] [0m[INFO] [1797826915.408547545] [rclcpp]: signal_handler(signal_value=2)[0m
+[INFO] [vn_sensor_msgs-5]: process has finished cleanly [pid 31287]
+[vn_sensor_msgs-5] [INFO] [1797826915.415321255] [rclcpp]: signal_handler(signal_value=2)
+[INFO] [gyro_odometry_publisher-6]: process has finished cleanly [pid 31289]
+[vectornav-4] [INFO] [1797826915.420662315] [rclcpp]: signal_handler(signal_value=2)
+[zed_wrapper-3] [INFO] [1797826915.425896686] [rclcpp]: signal_handler(signal_value=2)
+[robot_state_publisher-1] [INFO] [1797826915.437242587] [rclcpp]: signal_handler(signal_value=2)
+[field_drive-14] /home/conceptws/.venv/lib/python3.8/site-packages/torch/_utils.py:776: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+[field_drive-14]   return self.fget.__get__(instance, owner)()
+[INFO] [vectornav-4]: process has finished cleanly [pid 31285]
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 31279]
+[INFO] [motor_controller-11]: process has finished cleanly [pid 31299]
+[INFO] [concept_vehicle_state-12]: process has finished cleanly [pid 31306]
+[INFO] [concept_control_gate-13]: process has finished cleanly [pid 31362]
+[INFO] [joint_state_publisher-2]: process has finished cleanly [pid 31281]
+[INFO] [field_throttle-8]: process has finished cleanly [pid 31293]
+[ERROR] [socket_can_receiver_node_exe-9]: process has died [pid 31295, exit code -6, cmd '/home/workspace/install/ros2_socketcan/lib/ros2_socketcan/socket_can_receiver_node_exe --ros-args -r __node:=socket_can_receiver -r __ns:=/aiformula_sensing --params-file /tmp/launch_params_mqj835gg --params-file /tmp/launch_params_vcc50mw9 -r from_can_bus:=/aiformula_sensing/vehicle_info'].
+[INFO] [field_drive-14]: process has finished cleanly [pid 31370]
+[INFO] [zed_wrapper-3]: process has finished cleanly [pid 31283]

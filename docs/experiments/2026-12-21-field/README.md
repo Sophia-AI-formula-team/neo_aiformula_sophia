@@ -134,3 +134,9 @@
 ### 15:52 实车控制与建图
 
 [四段自动、转向、UDP 中断及建图截面](run1552/README.md)
+
+## 16:19 数据回收与无线配置更新
+
+[全部录包和日志索引](archive/README.md) · [Drive 当日原始数据](https://drive.google.com/drive/folders/17wmD7X8MIXvSsMQt2HJ4HgrkRiO7Poy9) · [AX3000、共享上网和 UDP 手柄时间线](wireless/README.md) · [操作日志](journal/README.md) · [Drive 回读](archive/checks/drive.tsv)
+
+实车录包共三份。01 为 13:35 话题冲突，02 为 15:27 控制基线，03 为 15:55 复测。04 为当天原始日志与相关附件。15:52 场次仍在写入，快照截止 16:14:17.323 JST。分卷还原与各场次时间详见索引。

@@ -1,0 +1,471 @@
+-- Logs begin at Tue 2024-06-18 05:29:39 JST, end at Mon 2026-12-21 16:14:19 JST. --
+12月 21 14:17:36.765837 control-desktop bash[26968]: PAD received 1 seq 131433946716100
+12月 21 14:17:37.517938 control-desktop bash[26968]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 14:17:45.302487 control-desktop bash[26968]: PAD received 1000 seq 131433946717099
+12月 21 14:17:53.826002 control-desktop bash[26968]: PAD received 2000 seq 131433946718099
+12月 21 14:18:02.354758 control-desktop bash[26968]: PAD received 3000 seq 131433946719099
+12月 21 14:18:07.230356 control-desktop bash[26968]: shutdown publishing suspended
+12月 21 14:18:07.417895 control-desktop bash[26968]: Traceback (most recent call last):
+12月 21 14:18:07.417895 control-desktop bash[26968]:   File "/home/control/.local/share/af-pad/bridge.py", line 116, in <module>
+12月 21 14:18:07.417895 control-desktop bash[26968]:     try: receiver(bridge)
+12月 21 14:18:07.417895 control-desktop bash[26968]:   File "/home/control/.local/share/af-pad/link.py", line 39, in receiver
+12月 21 14:18:07.417895 control-desktop bash[26968]:     if bridge: bridge.tick(now)
+12月 21 14:18:07.417895 control-desktop bash[26968]:   File "/home/control/.local/share/af-pad/bridge.py", line 81, in tick
+12月 21 14:18:07.417895 control-desktop bash[26968]:     if self.live and b'l2_throttle_joy_remap' not in self.owner.read_bytes():
+12月 21 14:18:07.417895 control-desktop bash[26968]:   File "/usr/lib/python3.8/pathlib.py", line 1229, in read_bytes
+12月 21 14:18:07.417895 control-desktop bash[26968]:     with self.open(mode='rb') as f:
+12月 21 14:18:07.417895 control-desktop bash[26968]:   File "/usr/lib/python3.8/pathlib.py", line 1222, in open
+12月 21 14:18:07.417895 control-desktop bash[26968]:     return io.open(self, mode, buffering, encoding, errors, newline,
+12月 21 14:18:07.417895 control-desktop bash[26968]:   File "/usr/lib/python3.8/pathlib.py", line 1078, in _opener
+12月 21 14:18:07.417895 control-desktop bash[26968]:     return self._accessor.open(self, flags, mode)
+12月 21 14:18:07.417895 control-desktop bash[26968]: FileNotFoundError: [Errno 2] No such file or directory: '/proc/26087/cmdline'
+12月 21 14:36:21.658228 control-desktop bash[33193]: PAD received 1 seq 131433946831978
+12月 21 14:36:22.415562 control-desktop bash[33193]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 14:36:30.175419 control-desktop bash[33193]: PAD received 1000 seq 131433946832977
+12月 21 14:36:38.704080 control-desktop bash[33193]: PAD received 2000 seq 131433946833977
+12月 21 14:36:47.234245 control-desktop bash[33193]: PAD received 3000 seq 131433946834977
+12月 21 14:36:55.773868 control-desktop bash[33193]: PAD received 4000 seq 131433946835977
+12月 21 14:37:04.311648 control-desktop bash[33193]: PAD received 5000 seq 131433946836977
+12月 21 14:37:12.834012 control-desktop bash[33193]: PAD received 6000 seq 131433946837977
+12月 21 14:37:21.373566 control-desktop bash[33193]: PAD received 7000 seq 131433946838977
+12月 21 14:37:29.903493 control-desktop bash[33193]: PAD received 8000 seq 131433946839977
+12月 21 14:37:38.433718 control-desktop bash[33193]: PAD received 9000 seq 131433946840977
+12月 21 14:37:46.987513 control-desktop bash[33193]: PAD received 10000 seq 131433946841977
+12月 21 14:37:55.546091 control-desktop bash[33193]: PAD received 11000 seq 131433946842977
+12月 21 14:38:04.105716 control-desktop bash[33193]: PAD received 12000 seq 131433946843977
+12月 21 14:38:12.674689 control-desktop bash[33193]: PAD received 13000 seq 131433946844977
+12月 21 14:38:21.232919 control-desktop bash[33193]: PAD received 14000 seq 131433946845977
+12月 21 14:38:29.774032 control-desktop bash[33193]: PAD received 15000 seq 131433946846977
+12月 21 14:38:38.272761 control-desktop bash[33193]: PAD received 16000 seq 131433946847977
+12月 21 14:38:46.780706 control-desktop bash[33193]: PAD received 17000 seq 131433946848977
+12月 21 14:38:55.296161 control-desktop bash[33193]: PAD received 18000 seq 131433946849977
+12月 21 14:39:03.854764 control-desktop bash[33193]: PAD received 19000 seq 131433946850977
+12月 21 14:39:12.366617 control-desktop bash[33193]: PAD received 20000 seq 131433946851977
+12月 21 14:39:20.904256 control-desktop bash[33193]: PAD received 21000 seq 131433946852977
+12月 21 14:39:29.416873 control-desktop bash[33193]: PAD received 22000 seq 131433946853977
+12月 21 14:39:37.933672 control-desktop bash[33193]: PAD received 23000 seq 131433946854977
+12月 21 14:39:46.472840 control-desktop bash[33193]: PAD received 24000 seq 131433946855977
+12月 21 14:39:55.002983 control-desktop bash[33193]: PAD received 25000 seq 131433946856977
+12月 21 14:40:03.533800 control-desktop bash[33193]: PAD received 26000 seq 131433946857977
+12月 21 14:40:12.073347 control-desktop bash[33193]: PAD received 27000 seq 131433946858977
+12月 21 14:40:20.589192 control-desktop bash[33193]: PAD received 28000 seq 131433946859977
+12月 21 14:40:29.112088 control-desktop bash[33193]: PAD received 29000 seq 131433946860977
+12月 21 14:40:37.628329 control-desktop bash[33193]: PAD received 30000 seq 131433946861977
+12月 21 14:40:46.142994 control-desktop bash[33193]: PAD received 31000 seq 131433946862977
+12月 21 14:40:54.662379 control-desktop bash[33193]: PAD received 32000 seq 131433946863977
+12月 21 14:41:03.192430 control-desktop bash[33193]: PAD received 33000 seq 131433946864977
+12月 21 14:41:11.721039 control-desktop bash[33193]: PAD received 34000 seq 131433946865977
+12月 21 14:41:20.261083 control-desktop bash[33193]: PAD received 35000 seq 131433946866977
+12月 21 14:41:28.822087 control-desktop bash[33193]: PAD received 36000 seq 131433946867977
+12月 21 14:41:37.378933 control-desktop bash[33193]: PAD received 37000 seq 131433946868977
+12月 21 14:41:45.947767 control-desktop bash[33193]: PAD received 38000 seq 131433946869977
+12月 21 14:41:54.503890 control-desktop bash[33193]: PAD received 39000 seq 131433946870977
+12月 21 14:41:57.979602 control-desktop bash[33193]: shutdown publishing suspended
+12月 21 14:41:58.151583 control-desktop bash[33193]: Traceback (most recent call last):
+12月 21 14:41:58.151583 control-desktop bash[33193]:   File "/home/control/.local/share/af-pad/bridge.py", line 116, in <module>
+12月 21 14:41:58.151583 control-desktop bash[33193]:     try: receiver(bridge)
+12月 21 14:41:58.151583 control-desktop bash[33193]:   File "/home/control/.local/share/af-pad/link.py", line 39, in receiver
+12月 21 14:41:58.151583 control-desktop bash[33193]:     if bridge: bridge.tick(now)
+12月 21 14:41:58.151583 control-desktop bash[33193]:   File "/home/control/.local/share/af-pad/bridge.py", line 81, in tick
+12月 21 14:41:58.151583 control-desktop bash[33193]:     if self.live and b'l2_throttle_joy_remap' not in self.owner.read_bytes():
+12月 21 14:41:58.151583 control-desktop bash[33193]:   File "/usr/lib/python3.8/pathlib.py", line 1229, in read_bytes
+12月 21 14:41:58.151583 control-desktop bash[33193]:     with self.open(mode='rb') as f:
+12月 21 14:41:58.151583 control-desktop bash[33193]:   File "/usr/lib/python3.8/pathlib.py", line 1222, in open
+12月 21 14:41:58.151583 control-desktop bash[33193]:     return io.open(self, mode, buffering, encoding, errors, newline,
+12月 21 14:41:58.151583 control-desktop bash[33193]:   File "/usr/lib/python3.8/pathlib.py", line 1078, in _opener
+12月 21 14:41:58.151583 control-desktop bash[33193]:     return self._accessor.open(self, flags, mode)
+12月 21 14:41:58.151583 control-desktop bash[33193]: FileNotFoundError: [Errno 2] No such file or directory: '/proc/32723/cmdline'
+12月 21 15:17:01.701802 control-desktop bash[46149]: PAD received 1 seq 131433947089627
+12月 21 15:17:02.456648 control-desktop bash[46149]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:17:10.244305 control-desktop bash[46149]: PAD received 1000 seq 131433947090626
+12月 21 15:17:18.798280 control-desktop bash[46149]: PAD received 2000 seq 131433947091626
+12月 21 15:17:27.350262 control-desktop bash[46149]: PAD received 3000 seq 131433947092626
+12月 21 15:17:35.917058 control-desktop bash[46149]: PAD received 4000 seq 131433947093626
+12月 21 15:17:44.457123 control-desktop bash[46149]: PAD received 5000 seq 131433947094626
+12月 21 15:17:52.990858 control-desktop bash[46149]: PAD received 6000 seq 131433947095626
+12月 21 15:18:01.546647 control-desktop bash[46149]: PAD received 7000 seq 131433947096626
+12月 21 15:18:10.092613 control-desktop bash[46149]: PAD received 8000 seq 131433947097626
+12月 21 15:18:18.641213 control-desktop bash[46149]: PAD received 9000 seq 131433947098626
+12月 21 15:18:27.223519 control-desktop bash[46149]: PAD received 10000 seq 131433947099626
+12月 21 15:18:35.797054 control-desktop bash[46149]: PAD received 11000 seq 131433947100626
+12月 21 15:18:44.319435 control-desktop bash[46149]: PAD received 12000 seq 131433947101630
+12月 21 15:18:52.879938 control-desktop bash[46149]: PAD received 13000 seq 131433947102630
+12月 21 15:19:01.432236 control-desktop bash[46149]: PAD received 14000 seq 131433947103630
+12月 21 15:19:10.055301 control-desktop bash[46149]: PAD received 15000 seq 131433947104630
+12月 21 15:19:18.613284 control-desktop bash[46149]: PAD received 16000 seq 131433947105630
+12月 21 15:19:27.182392 control-desktop bash[46149]: PAD received 17000 seq 131433947106630
+12月 21 15:19:35.736190 control-desktop bash[46149]: PAD received 18000 seq 131433947107630
+12月 21 15:19:44.278011 control-desktop bash[46149]: PAD received 19000 seq 131433947108630
+12月 21 15:19:52.827737 control-desktop bash[46149]: PAD received 20000 seq 131433947109630
+12月 21 15:20:01.351337 control-desktop bash[46149]: PAD received 21000 seq 131433947110630
+12月 21 15:20:09.910141 control-desktop bash[46149]: PAD received 22000 seq 131433947111630
+12月 21 15:20:18.483002 control-desktop bash[46149]: PAD received 23000 seq 131433947112630
+12月 21 15:20:27.076450 control-desktop bash[46149]: PAD received 24000 seq 131433947113630
+12月 21 15:20:35.613342 control-desktop bash[46149]: PAD received 25000 seq 131433947114630
+12月 21 15:20:44.159829 control-desktop bash[46149]: PAD received 26000 seq 131433947115630
+12月 21 15:20:52.722124 control-desktop bash[46149]: PAD received 27000 seq 131433947116630
+12月 21 15:21:01.284102 control-desktop bash[46149]: PAD received 28000 seq 131433947117630
+12月 21 15:21:09.882022 control-desktop bash[46149]: PAD received 29000 seq 131433947118635
+12月 21 15:21:18.545459 control-desktop bash[46149]: PAD received 30000 seq 131433947119643
+12月 21 15:21:27.135594 control-desktop bash[46149]: PAD received 31000 seq 131433947120644
+12月 21 15:21:35.713109 control-desktop bash[46149]: PAD received 32000 seq 131433947121644
+12月 21 15:21:44.336355 control-desktop bash[46149]: PAD received 33000 seq 131433947122651
+12月 21 15:21:52.921605 control-desktop bash[46149]: PAD received 34000 seq 131433947123661
+12月 21 15:22:01.524023 control-desktop bash[46149]: PAD received 35000 seq 131433947124661
+12月 21 15:22:10.081206 control-desktop bash[46149]: PAD received 36000 seq 131433947125662
+12月 21 15:22:18.715143 control-desktop bash[46149]: PAD received 37000 seq 131433947126664
+12月 21 15:22:27.303573 control-desktop bash[46149]: PAD received 38000 seq 131433947127668
+12月 21 15:22:35.842725 control-desktop bash[46149]: PAD received 39000 seq 131433947128668
+12月 21 15:22:44.370887 control-desktop bash[46149]: PAD received 40000 seq 131433947129668
+12月 21 15:22:52.938635 control-desktop bash[46149]: PAD received 41000 seq 131433947130668
+12月 21 15:23:01.483992 control-desktop bash[46149]: PAD received 42000 seq 131433947131668
+12月 21 15:23:10.029608 control-desktop bash[46149]: PAD received 43000 seq 131433947132668
+12月 21 15:23:18.588997 control-desktop bash[46149]: PAD received 44000 seq 131433947133668
+12月 21 15:23:27.126331 control-desktop bash[46149]: PAD received 45000 seq 131433947134668
+12月 21 15:23:35.663243 control-desktop bash[46149]: PAD received 46000 seq 131433947135668
+12月 21 15:23:44.213713 control-desktop bash[46149]: PAD received 47000 seq 131433947136668
+12月 21 15:23:52.744559 control-desktop bash[46149]: PAD received 48000 seq 131433947137668
+12月 21 15:24:01.287352 control-desktop bash[46149]: PAD received 49000 seq 131433947138668
+12月 21 15:24:09.796516 control-desktop bash[46149]: PAD received 50000 seq 131433947139683
+12月 21 15:24:18.351281 control-desktop bash[46149]: PAD received 51000 seq 131433947140683
+12月 21 15:24:26.936216 control-desktop bash[46149]: PAD received 52000 seq 131433947141683
+12月 21 15:24:35.477839 control-desktop bash[46149]: PAD received 53000 seq 131433947142683
+12月 21 15:24:44.027998 control-desktop bash[46149]: PAD received 54000 seq 131433947143683
+12月 21 15:24:52.628176 control-desktop bash[46149]: PAD received 55000 seq 131433947144683
+12月 21 15:25:01.223219 control-desktop bash[46149]: PAD received 56000 seq 131433947145683
+12月 21 15:25:09.762362 control-desktop bash[46149]: PAD received 57000 seq 131433947146683
+12月 21 15:25:18.307656 control-desktop bash[46149]: PAD received 58000 seq 131433947147683
+12月 21 15:25:26.885485 control-desktop bash[46149]: PAD received 59000 seq 131433947148683
+12月 21 15:25:35.465692 control-desktop bash[46149]: PAD received 60000 seq 131433947149683
+12月 21 15:25:44.021829 control-desktop bash[46149]: PAD received 61000 seq 131433947150683
+12月 21 15:25:50.641790 control-desktop bash[46149]: shutdown publishing suspended
+12月 21 15:25:50.861958 control-desktop bash[46149]: Traceback (most recent call last):
+12月 21 15:25:50.861958 control-desktop bash[46149]:   File "/home/control/.local/share/af-pad/bridge.py", line 132, in <module>
+12月 21 15:25:50.862301 control-desktop bash[46149]:     try: receiver(bridge)
+12月 21 15:25:50.862301 control-desktop bash[46149]:   File "/home/control/.local/share/af-pad/link.py", line 39, in receiver
+12月 21 15:25:50.862301 control-desktop bash[46149]:     if bridge: bridge.tick(now)
+12月 21 15:25:50.862301 control-desktop bash[46149]:   File "/home/control/.local/share/af-pad/bridge.py", line 101, in tick
+12月 21 15:25:50.862301 control-desktop bash[46149]:     self.check_sources(True)
+12月 21 15:25:50.862301 control-desktop bash[46149]:   File "/home/control/.local/share/af-pad/bridge.py", line 57, in check_sources
+12月 21 15:25:50.862506 control-desktop bash[46149]:     raise RuntimeError('Conflicting Joy publisher')
+12月 21 15:25:50.862506 control-desktop bash[46149]: RuntimeError: Conflicting Joy publisher
+12月 21 15:26:40.575752 control-desktop bash[49242]: PAD received 1 seq 131433947156451
+12月 21 15:26:41.327780 control-desktop bash[49242]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:26:49.177595 control-desktop bash[49242]: PAD received 1000 seq 131433947157450
+12月 21 15:26:57.745596 control-desktop bash[49242]: PAD received 2000 seq 131433947158450
+12月 21 15:27:06.292449 control-desktop bash[49242]: PAD received 3000 seq 131433947159450
+12月 21 15:27:14.831654 control-desktop bash[49242]: PAD received 4000 seq 131433947160450
+12月 21 15:27:23.390340 control-desktop bash[49242]: PAD received 5000 seq 131433947161450
+12月 21 15:27:31.959675 control-desktop bash[49242]: PAD received 6000 seq 131433947162450
+12月 21 15:27:40.496812 control-desktop bash[49242]: PAD received 7000 seq 131433947163450
+12月 21 15:27:49.028974 control-desktop bash[49242]: PAD received 8000 seq 131433947164450
+12月 21 15:27:57.585658 control-desktop bash[49242]: PAD received 9000 seq 131433947165450
+12月 21 15:28:06.174940 control-desktop bash[49242]: PAD received 10000 seq 131433947166450
+12月 21 15:28:14.800203 control-desktop bash[49242]: PAD received 11000 seq 131433947167450
+12月 21 15:28:23.341775 control-desktop bash[49242]: PAD received 12000 seq 131433947168450
+12月 21 15:28:31.932849 control-desktop bash[49242]: PAD received 13000 seq 131433947169453
+12月 21 15:28:40.498076 control-desktop bash[49242]: PAD received 14000 seq 131433947170453
+12月 21 15:28:49.159765 control-desktop bash[49242]: PAD received 15000 seq 131433947171466
+12月 21 15:28:57.677306 control-desktop bash[49242]: PAD received 16000 seq 131433947172474
+12月 21 15:28:58.754376 control-desktop bash[49242]: neutral UDP gap, waiting for fresh input
+12月 21 15:28:58.754376 control-desktop bash[49242]: TIMEOUT: input cleared gap_ms=108.0 seq=131433947172586
+12月 21 15:28:58.807790 control-desktop bash[49242]: PAD received 16113 seq 131433947172612
+12月 21 15:28:58.807790 control-desktop bash[49242]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:29:06.251759 control-desktop bash[49242]: PAD received 17000 seq 131433947173513
+12月 21 15:29:14.833773 control-desktop bash[49242]: PAD received 18000 seq 131433947174515
+12月 21 15:29:20.864659 control-desktop bash[49242]: neutral UDP gap, waiting for fresh input
+12月 21 15:29:20.864659 control-desktop bash[49242]: TIMEOUT: input cleared gap_ms=100.1 seq=131433947175207
+12月 21 15:29:20.938519 control-desktop bash[49242]: PAD received 18689 seq 131433947175232
+12月 21 15:29:20.938821 control-desktop bash[49242]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:29:23.450770 control-desktop bash[49242]: PAD received 19000 seq 131433947175543
+12月 21 15:29:32.029749 control-desktop bash[49242]: PAD received 20000 seq 131433947176555
+12月 21 15:29:40.705368 control-desktop bash[49242]: PAD received 21000 seq 131433947177565
+12月 21 15:29:49.323382 control-desktop bash[49242]: PAD received 22000 seq 131433947178567
+12月 21 15:29:57.912734 control-desktop bash[49242]: PAD received 23000 seq 131433947179567
+12月 21 15:30:06.476595 control-desktop bash[49242]: PAD received 24000 seq 131433947180567
+12月 21 15:30:14.939434 control-desktop bash[49242]: PAD received 25000 seq 131433947181592
+12月 21 15:30:23.547297 control-desktop bash[49242]: PAD received 26000 seq 131433947182595
+12月 21 15:30:26.150741 control-desktop bash[49242]: NO_PAD received 26307 seq 131433947182915
+12月 21 15:30:26.151342 control-desktop bash[49242]: pad_lost sent one neutral Joy; awaiting real neutral
+12月 21 15:30:26.161854 control-desktop bash[49242]: PAD received 26309 seq 131433947182917
+12月 21 15:30:28.092584 control-desktop bash[49242]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:30:31.767919 control-desktop bash[49242]: NO_PAD received 26959 seq 131433947183567
+12月 21 15:30:31.768640 control-desktop bash[49242]: pad_lost sent one neutral Joy; awaiting real neutral
+12月 21 15:30:31.789352 control-desktop bash[49242]: PAD received 26962 seq 131433947183570
+12月 21 15:30:32.119682 control-desktop bash[49242]: PAD received 27000 seq 131433947183608
+12月 21 15:30:32.545879 control-desktop bash[49242]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:30:37.380344 control-desktop bash[49242]: NO_PAD received 27612 seq 131433947184220
+12月 21 15:30:37.381116 control-desktop bash[49242]: pad_lost sent one neutral Joy; awaiting real neutral
+12月 21 15:30:37.381116 control-desktop bash[49242]: PAD received 27613 seq 131433947184221
+12月 21 15:30:37.745201 control-desktop bash[49242]: TIMEOUT: input cleared gap_ms=106.5 seq=131433947184250
+12月 21 15:30:37.961679 control-desktop bash[49242]: PAD received 27643 seq 131433947184291
+12月 21 15:30:38.252346 control-desktop bash[49242]: NO_PAD received 27695 seq 131433947184343
+12月 21 15:30:38.303972 control-desktop bash[49242]: PAD received 27701 seq 131433947184349
+12月 21 15:30:38.496642 control-desktop bash[49242]: NO_PAD received 27724 seq 131433947184372
+12月 21 15:30:38.537187 control-desktop bash[49242]: PAD received 27729 seq 131433947184377
+12月 21 15:30:39.295030 control-desktop bash[49242]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:30:39.985111 control-desktop bash[49242]: NO_PAD received 27899 seq 131433947184547
+12月 21 15:30:39.985802 control-desktop bash[49242]: pad_lost sent one neutral Joy; awaiting real neutral
+12月 21 15:30:40.016101 control-desktop bash[49242]: PAD received 27903 seq 131433947184551
+12月 21 15:30:40.337126 control-desktop bash[49242]: NO_PAD received 27940 seq 131433947184588
+12月 21 15:30:40.855120 control-desktop bash[49242]: NO_PAD received 28000 seq 131433947184649
+12月 21 15:30:40.981349 control-desktop bash[49242]: PAD received 28015 seq 131433947184664
+12月 21 15:30:41.114720 control-desktop bash[49242]: NO_PAD received 28030 seq 131433947184679
+12月 21 15:30:41.279637 control-desktop bash[49242]: PAD received 28049 seq 131433947184698
+12月 21 15:30:41.433231 control-desktop bash[49242]: NO_PAD received 28067 seq 131433947184716
+12月 21 15:30:41.484334 control-desktop bash[49242]: PAD received 28073 seq 131433947184722
+12月 21 15:30:41.783964 control-desktop bash[49242]: NO_PAD received 28108 seq 131433947184757
+12月 21 15:30:41.801981 control-desktop bash[49242]: PAD received 28111 seq 131433947184760
+12月 21 15:30:41.905202 control-desktop bash[49242]: NO_PAD received 28123 seq 131433947184772
+12月 21 15:30:42.088797 control-desktop bash[49242]: PAD received 28144 seq 131433947184793
+12月 21 15:30:42.192076 control-desktop bash[49242]: NO_PAD received 28156 seq 131433947184805
+12月 21 15:30:42.649586 control-desktop bash[49242]: PAD received 28209 seq 131433947184858
+12月 21 15:30:42.858359 control-desktop bash[49242]: NO_PAD received 28233 seq 131433947184882
+12月 21 15:30:42.960898 control-desktop bash[49242]: PAD received 28245 seq 131433947184894
+12月 21 15:30:43.268383 control-desktop bash[49242]: NO_PAD received 28281 seq 131433947184930
+12月 21 15:30:43.463546 control-desktop bash[49242]: PAD received 28304 seq 131433947184953
+12月 21 15:30:43.689007 control-desktop bash[49242]: NO_PAD received 28331 seq 131433947184980
+12月 21 15:30:44.060779 control-desktop bash[49242]: PAD received 28374 seq 131433947185023
+12月 21 15:30:44.813412 control-desktop bash[49242]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:30:49.429315 control-desktop bash[49242]: PAD received 29000 seq 131433947185649
+12月 21 15:30:58.058212 control-desktop bash[49242]: PAD received 30000 seq 131433947186654
+12月 21 15:31:06.762330 control-desktop bash[49242]: PAD received 31000 seq 131433947187670
+12月 21 15:31:15.339739 control-desktop bash[49242]: PAD received 32000 seq 131433947188682
+12月 21 15:31:23.821699 control-desktop bash[49242]: PAD received 33000 seq 131433947189686
+12月 21 15:31:32.367893 control-desktop bash[49242]: PAD received 34000 seq 131433947190724
+12月 21 15:31:40.964870 control-desktop bash[49242]: PAD received 35000 seq 131433947191724
+12月 21 15:31:49.519584 control-desktop bash[49242]: PAD received 36000 seq 131433947192724
+12月 21 15:31:58.053039 control-desktop bash[49242]: PAD received 37000 seq 131433947193737
+12月 21 15:32:06.590533 control-desktop bash[49242]: PAD received 38000 seq 131433947194737
+12月 21 15:32:15.114149 control-desktop bash[49242]: PAD received 39000 seq 131433947195737
+12月 21 15:32:23.641035 control-desktop bash[49242]: PAD received 40000 seq 131433947196737
+12月 21 15:32:32.182195 control-desktop bash[49242]: PAD received 41000 seq 131433947197737
+12月 21 15:32:40.733689 control-desktop bash[49242]: PAD received 42000 seq 131433947198737
+12月 21 15:32:49.328048 control-desktop bash[49242]: PAD received 43000 seq 131433947199737
+12月 21 15:32:57.938038 control-desktop bash[49242]: PAD received 44000 seq 131433947200737
+12月 21 15:33:06.538138 control-desktop bash[49242]: PAD received 45000 seq 131433947201737
+12月 21 15:33:15.093483 control-desktop bash[49242]: PAD received 46000 seq 131433947202737
+12月 21 15:33:23.642508 control-desktop bash[49242]: PAD received 47000 seq 131433947203737
+12月 21 15:33:32.203568 control-desktop bash[49242]: PAD received 48000 seq 131433947204737
+12月 21 15:33:40.754258 control-desktop bash[49242]: PAD received 49000 seq 131433947205737
+12月 21 15:33:49.302698 control-desktop bash[49242]: PAD received 50000 seq 131433947206737
+12月 21 15:33:57.842136 control-desktop bash[49242]: PAD received 51000 seq 131433947207737
+12月 21 15:34:06.372529 control-desktop bash[49242]: PAD received 52000 seq 131433947208737
+12月 21 15:34:14.906741 control-desktop bash[49242]: PAD received 53000 seq 131433947209737
+12月 21 15:34:23.439781 control-desktop bash[49242]: PAD received 54000 seq 131433947210737
+12月 21 15:34:32.047771 control-desktop bash[49242]: PAD received 55000 seq 131433947211737
+12月 21 15:34:40.612802 control-desktop bash[49242]: PAD received 56000 seq 131433947212737
+12月 21 15:34:49.133139 control-desktop bash[49242]: PAD received 57000 seq 131433947213737
+12月 21 15:34:57.663444 control-desktop bash[49242]: PAD received 58000 seq 131433947214737
+12月 21 15:35:06.191591 control-desktop bash[49242]: PAD received 59000 seq 131433947215737
+12月 21 15:35:14.734842 control-desktop bash[49242]: PAD received 60000 seq 131433947216737
+12月 21 15:35:23.271128 control-desktop bash[49242]: PAD received 61000 seq 131433947217737
+12月 21 15:35:31.760216 control-desktop bash[49242]: PAD received 62000 seq 131433947218742
+12月 21 15:35:40.269628 control-desktop bash[49242]: PAD received 63000 seq 131433947219746
+12月 21 15:35:48.542790 control-desktop bash[49242]: PAD received 64000 seq 131433947220771
+12月 21 15:35:57.051401 control-desktop bash[49242]: PAD received 65000 seq 131433947221771
+12月 21 15:36:05.595943 control-desktop bash[49242]: PAD received 66000 seq 131433947222771
+12月 21 15:36:14.190167 control-desktop bash[49242]: PAD received 67000 seq 131433947223771
+12月 21 15:36:22.745014 control-desktop bash[49242]: PAD received 68000 seq 131433947224771
+12月 21 15:36:31.276345 control-desktop bash[49242]: PAD received 69000 seq 131433947225771
+12月 21 15:36:39.798795 control-desktop bash[49242]: PAD received 70000 seq 131433947226771
+12月 21 15:36:48.325873 control-desktop bash[49242]: PAD received 71000 seq 131433947227771
+12月 21 15:36:56.865070 control-desktop bash[49242]: PAD received 72000 seq 131433947228771
+12月 21 15:37:05.410979 control-desktop bash[49242]: PAD received 73000 seq 131433947229771
+12月 21 15:37:13.929293 control-desktop bash[49242]: PAD received 74000 seq 131433947230771
+12月 21 15:37:22.534654 control-desktop bash[49242]: PAD received 75000 seq 131433947231771
+12月 21 15:37:31.078455 control-desktop bash[49242]: PAD received 76000 seq 131433947232771
+12月 21 15:37:39.609962 control-desktop bash[49242]: PAD received 77000 seq 131433947233771
+12月 21 15:37:48.144707 control-desktop bash[49242]: PAD received 78000 seq 131433947234771
+12月 21 15:37:56.698200 control-desktop bash[49242]: PAD received 79000 seq 131433947235771
+12月 21 15:38:05.567851 control-desktop bash[49242]: PAD received 80000 seq 131433947236771
+12月 21 15:38:14.484065 control-desktop bash[49242]: PAD received 81000 seq 131433947237771
+12月 21 15:38:23.432731 control-desktop bash[49242]: PAD received 82000 seq 131433947238771
+12月 21 15:38:32.450950 control-desktop bash[49242]: PAD received 83000 seq 131433947239771
+12月 21 15:53:00.304482 control-desktop bash[57062]: PAD received 1 seq 131433947339808
+12月 21 15:53:01.059055 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:53:08.831984 control-desktop bash[57062]: PAD received 1000 seq 131433947340807
+12月 21 15:53:17.351981 control-desktop bash[57062]: PAD received 2000 seq 131433947341807
+12月 21 15:53:25.862510 control-desktop bash[57062]: PAD received 3000 seq 131433947342807
+12月 21 15:53:34.403145 control-desktop bash[57062]: PAD received 4000 seq 131433947343807
+12月 21 15:53:42.963696 control-desktop bash[57062]: PAD received 5000 seq 131433947344807
+12月 21 15:53:51.493946 control-desktop bash[57062]: PAD received 6000 seq 131433947345807
+12月 21 15:54:00.055444 control-desktop bash[57062]: PAD received 7000 seq 131433947346807
+12月 21 15:54:08.614042 control-desktop bash[57062]: PAD received 8000 seq 131433947347807
+12月 21 15:54:17.212064 control-desktop bash[57062]: PAD received 9000 seq 131433947348807
+12月 21 15:54:24.905824 control-desktop bash[57062]: udp_timeout sent one neutral Joy; awaiting real neutral
+12月 21 15:54:24.905824 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=100.0 seq=131433947349694
+12月 21 15:54:24.914627 control-desktop bash[57062]: PAD received 9888 seq 131433947349716
+12月 21 15:54:25.805724 control-desktop bash[57062]: PAD received 10000 seq 131433947349830
+12月 21 15:54:29.193168 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:54:34.368507 control-desktop bash[57062]: PAD received 11000 seq 131433947350842
+12月 21 15:54:42.932901 control-desktop bash[57062]: PAD received 12000 seq 131433947351842
+12月 21 15:54:51.437205 control-desktop bash[57062]: PAD received 13000 seq 131433947352847
+12月 21 15:55:00.006298 control-desktop bash[57062]: PAD received 14000 seq 131433947353859
+12月 21 15:55:08.601994 control-desktop bash[57062]: PAD received 15000 seq 131433947354859
+12月 21 15:55:17.144967 control-desktop bash[57062]: PAD received 16000 seq 131433947355859
+12月 21 15:55:25.555101 control-desktop bash[57062]: udp_timeout sent one neutral Joy; awaiting real neutral
+12月 21 15:55:25.555101 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=100.4 seq=131433947356832
+12月 21 15:55:25.761320 control-desktop bash[57062]: PAD received 16974 seq 131433947356872
+12月 21 15:55:25.835560 control-desktop bash[57062]: PAD received 17000 seq 131433947356900
+12月 21 15:55:28.772906 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:55:34.318834 control-desktop bash[57062]: PAD received 18000 seq 131433947357927
+12月 21 15:55:35.258647 control-desktop bash[57062]: neutral UDP gap, waiting for fresh input
+12月 21 15:55:35.258647 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=108.5 seq=131433947358024
+12月 21 15:55:35.294099 control-desktop bash[57062]: PAD received 18098 seq 131433947358039
+12月 21 15:55:35.294400 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:55:42.916684 control-desktop bash[57062]: PAD received 19000 seq 131433947358941
+12月 21 15:55:51.502762 control-desktop bash[57062]: PAD received 20000 seq 131433947359950
+12月 21 15:55:55.833890 control-desktop bash[57062]: neutral UDP gap, waiting for fresh input
+12月 21 15:55:55.833890 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=106.5 seq=131433947360443
+12月 21 15:55:55.884936 control-desktop bash[57062]: PAD received 20494 seq 131433947360469
+12月 21 15:55:55.884936 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:56:00.076876 control-desktop bash[57062]: PAD received 21000 seq 131433947360975
+12月 21 15:56:08.632789 control-desktop bash[57062]: PAD received 22000 seq 131433947361975
+12月 21 15:56:17.208629 control-desktop bash[57062]: PAD received 23000 seq 131433947362975
+12月 21 15:56:25.711568 control-desktop bash[57062]: PAD received 24000 seq 131433947363979
+12月 21 15:56:30.289341 control-desktop bash[57062]: neutral UDP gap, waiting for fresh input
+12月 21 15:56:30.289341 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=100.3 seq=131433947364505
+12月 21 15:56:30.391806 control-desktop bash[57062]: PAD received 24527 seq 131433947364535
+12月 21 15:56:31.145895 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:56:34.261912 control-desktop bash[57062]: PAD received 25000 seq 131433947365018
+12月 21 15:56:41.053704 control-desktop bash[57062]: neutral UDP gap, waiting for fresh input
+12月 21 15:56:41.053704 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=100.3 seq=131433947365800
+12月 21 15:56:41.157161 control-desktop bash[57062]: PAD received 25783 seq 131433947365830
+12月 21 15:56:41.911064 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:56:42.880531 control-desktop bash[57062]: PAD received 26000 seq 131433947366047
+12月 21 15:56:51.434275 control-desktop bash[57062]: PAD received 27000 seq 131433947367047
+12月 21 15:56:53.118669 control-desktop bash[57062]: neutral UDP gap, waiting for fresh input
+12月 21 15:56:53.118669 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=100.3 seq=131433947367231
+12月 21 15:56:53.281695 control-desktop bash[57062]: PAD received 27185 seq 131433947367266
+12月 21 15:56:54.032488 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:57:00.090728 control-desktop bash[57062]: PAD received 28000 seq 131433947368093
+12月 21 15:57:08.668761 control-desktop bash[57062]: PAD received 29000 seq 131433947369093
+12月 21 15:57:17.235813 control-desktop bash[57062]: PAD received 30000 seq 131433947370093
+12月 21 15:57:18.800699 control-desktop bash[57062]: neutral UDP gap, waiting for fresh input
+12月 21 15:57:18.800699 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=108.3 seq=131433947370263
+12月 21 15:57:18.865085 control-desktop bash[57062]: PAD received 30171 seq 131433947370289
+12月 21 15:57:18.865375 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 15:57:25.858268 control-desktop bash[57062]: PAD received 31000 seq 131433947371122
+12月 21 15:57:34.438803 control-desktop bash[57062]: PAD received 32000 seq 131433947372125
+12月 21 15:57:43.002538 control-desktop bash[57062]: PAD received 33000 seq 131433947373125
+12月 21 15:57:51.534576 control-desktop bash[57062]: PAD received 34000 seq 131433947374136
+12月 21 15:58:00.091035 control-desktop bash[57062]: PAD received 35000 seq 131433947375147
+12月 21 15:58:08.640775 control-desktop bash[57062]: PAD received 36000 seq 131433947376147
+12月 21 15:58:17.184819 control-desktop bash[57062]: PAD received 37000 seq 131433947377147
+12月 21 15:58:25.706563 control-desktop bash[57062]: PAD received 38000 seq 131433947378147
+12月 21 15:58:34.289740 control-desktop bash[57062]: PAD received 39000 seq 131433947379147
+12月 21 15:58:42.884651 control-desktop bash[57062]: PAD received 40000 seq 131433947380147
+12月 21 15:58:51.469846 control-desktop bash[57062]: PAD received 41000 seq 131433947381147
+12月 21 15:59:00.017171 control-desktop bash[57062]: PAD received 42000 seq 131433947382147
+12月 21 15:59:08.570072 control-desktop bash[57062]: PAD received 43000 seq 131433947383147
+12月 21 15:59:17.115194 control-desktop bash[57062]: PAD received 44000 seq 131433947384147
+12月 21 15:59:25.642303 control-desktop bash[57062]: PAD received 45000 seq 131433947385147
+12月 21 15:59:34.198585 control-desktop bash[57062]: PAD received 46000 seq 131433947386147
+12月 21 15:59:42.777195 control-desktop bash[57062]: PAD received 47000 seq 131433947387147
+12月 21 15:59:51.319286 control-desktop bash[57062]: PAD received 48000 seq 131433947388147
+12月 21 15:59:59.867540 control-desktop bash[57062]: PAD received 49000 seq 131433947389147
+12月 21 16:00:08.487637 control-desktop bash[57062]: PAD received 50000 seq 131433947390147
+12月 21 16:00:17.013143 control-desktop bash[57062]: PAD received 51000 seq 131433947391152
+12月 21 16:00:25.425157 control-desktop bash[57062]: PAD received 52000 seq 131433947392161
+12月 21 16:00:33.879688 control-desktop bash[57062]: PAD received 53000 seq 131433947393175
+12月 21 16:00:42.438359 control-desktop bash[57062]: PAD received 54000 seq 131433947394175
+12月 21 16:00:51.031473 control-desktop bash[57062]: PAD received 55000 seq 131433947395177
+12月 21 16:00:59.581152 control-desktop bash[57062]: PAD received 56000 seq 131433947396177
+12月 21 16:01:08.141211 control-desktop bash[57062]: PAD received 57000 seq 131433947397177
+12月 21 16:01:16.698847 control-desktop bash[57062]: PAD received 58000 seq 131433947398177
+12月 21 16:01:25.241262 control-desktop bash[57062]: PAD received 59000 seq 131433947399177
+12月 21 16:01:33.806924 control-desktop bash[57062]: PAD received 60000 seq 131433947400177
+12月 21 16:01:42.342622 control-desktop bash[57062]: PAD received 61000 seq 131433947401177
+12月 21 16:01:50.913145 control-desktop bash[57062]: PAD received 62000 seq 131433947402177
+12月 21 16:01:59.489179 control-desktop bash[57062]: PAD received 63000 seq 131433947403177
+12月 21 16:02:08.100145 control-desktop bash[57062]: PAD received 64000 seq 131433947404177
+12月 21 16:02:16.614493 control-desktop bash[57062]: PAD received 65000 seq 131433947405177
+12月 21 16:02:25.145368 control-desktop bash[57062]: PAD received 66000 seq 131433947406177
+12月 21 16:02:33.658686 control-desktop bash[57062]: PAD received 67000 seq 131433947407177
+12月 21 16:02:42.140379 control-desktop bash[57062]: PAD received 68000 seq 131433947408180
+12月 21 16:02:50.708365 control-desktop bash[57062]: PAD received 69000 seq 131433947409180
+12月 21 16:02:59.260449 control-desktop bash[57062]: PAD received 70000 seq 131433947410180
+12月 21 16:03:07.807226 control-desktop bash[57062]: PAD received 71000 seq 131433947411180
+12月 21 16:03:16.390036 control-desktop bash[57062]: PAD received 72000 seq 131433947412180
+12月 21 16:03:24.890962 control-desktop bash[57062]: PAD received 73000 seq 131433947413194
+12月 21 16:03:33.471687 control-desktop bash[57062]: PAD received 74000 seq 131433947414194
+12月 21 16:03:41.968522 control-desktop bash[57062]: PAD received 75000 seq 131433947415198
+12月 21 16:03:50.529718 control-desktop bash[57062]: PAD received 76000 seq 131433947416198
+12月 21 16:03:59.116099 control-desktop bash[57062]: PAD received 77000 seq 131433947417198
+12月 21 16:04:07.670654 control-desktop bash[57062]: PAD received 78000 seq 131433947418198
+12月 21 16:04:16.222267 control-desktop bash[57062]: PAD received 79000 seq 131433947419198
+12月 21 16:04:24.782308 control-desktop bash[57062]: PAD received 80000 seq 131433947420198
+12月 21 16:04:33.333770 control-desktop bash[57062]: PAD received 81000 seq 131433947421198
+12月 21 16:04:41.900977 control-desktop bash[57062]: PAD received 82000 seq 131433947422198
+12月 21 16:04:50.452110 control-desktop bash[57062]: PAD received 83000 seq 131433947423198
+12月 21 16:04:59.001705 control-desktop bash[57062]: PAD received 84000 seq 131433947424198
+12月 21 16:05:07.564241 control-desktop bash[57062]: PAD received 85000 seq 131433947425198
+12月 21 16:05:16.110643 control-desktop bash[57062]: PAD received 86000 seq 131433947426209
+12月 21 16:05:24.695535 control-desktop bash[57062]: PAD received 87000 seq 131433947427209
+12月 21 16:05:33.278857 control-desktop bash[57062]: PAD received 88000 seq 131433947428209
+12月 21 16:05:41.844006 control-desktop bash[57062]: PAD received 89000 seq 131433947429209
+12月 21 16:05:50.365984 control-desktop bash[57062]: PAD received 90000 seq 131433947430209
+12月 21 16:05:58.919471 control-desktop bash[57062]: PAD received 91000 seq 131433947431209
+12月 21 16:06:07.476091 control-desktop bash[57062]: PAD received 92000 seq 131433947432209
+12月 21 16:06:16.022223 control-desktop bash[57062]: PAD received 93000 seq 131433947433209
+12月 21 16:06:24.548910 control-desktop bash[57062]: PAD received 94000 seq 131433947434209
+12月 21 16:06:33.118841 control-desktop bash[57062]: PAD received 95000 seq 131433947435209
+12月 21 16:06:41.701341 control-desktop bash[57062]: PAD received 96000 seq 131433947436209
+12月 21 16:06:50.251223 control-desktop bash[57062]: PAD received 97000 seq 131433947437209
+12月 21 16:06:58.856985 control-desktop bash[57062]: PAD received 98000 seq 131433947438209
+12月 21 16:07:07.410632 control-desktop bash[57062]: PAD received 99000 seq 131433947439209
+12月 21 16:07:15.951502 control-desktop bash[57062]: PAD received 100000 seq 131433947440209
+12月 21 16:07:24.494757 control-desktop bash[57062]: PAD received 101000 seq 131433947441209
+12月 21 16:07:33.045785 control-desktop bash[57062]: PAD received 102000 seq 131433947442209
+12月 21 16:07:41.615182 control-desktop bash[57062]: PAD received 103000 seq 131433947443209
+12月 21 16:07:50.177525 control-desktop bash[57062]: PAD received 104000 seq 131433947444209
+12月 21 16:07:58.817511 control-desktop bash[57062]: PAD received 105000 seq 131433947445209
+12月 21 16:08:07.404210 control-desktop bash[57062]: PAD received 106000 seq 131433947446209
+12月 21 16:08:16.028808 control-desktop bash[57062]: PAD received 107000 seq 131433947447209
+12月 21 16:08:24.677192 control-desktop bash[57062]: PAD received 108000 seq 131433947448209
+12月 21 16:08:33.264020 control-desktop bash[57062]: PAD received 109000 seq 131433947449209
+12月 21 16:08:41.832682 control-desktop bash[57062]: PAD received 110000 seq 131433947450209
+12月 21 16:08:50.386253 control-desktop bash[57062]: PAD received 111000 seq 131433947451209
+12月 21 16:08:58.945067 control-desktop bash[57062]: PAD received 112000 seq 131433947452209
+12月 21 16:09:07.510716 control-desktop bash[57062]: PAD received 113000 seq 131433947453209
+12月 21 16:09:16.074267 control-desktop bash[57062]: PAD received 114000 seq 131433947454209
+12月 21 16:09:24.655375 control-desktop bash[57062]: PAD received 115000 seq 131433947455209
+12月 21 16:09:33.264829 control-desktop bash[57062]: PAD received 116000 seq 131433947456209
+12月 21 16:09:41.861853 control-desktop bash[57062]: PAD received 117000 seq 131433947457209
+12月 21 16:09:50.626164 control-desktop bash[57062]: PAD received 118000 seq 131433947458213
+12月 21 16:09:59.305131 control-desktop bash[57062]: PAD received 119000 seq 131433947459213
+12月 21 16:10:07.964283 control-desktop bash[57062]: PAD received 120000 seq 131433947460213
+12月 21 16:10:16.667610 control-desktop bash[57062]: PAD received 121000 seq 131433947461215
+12月 21 16:10:25.289739 control-desktop bash[57062]: PAD received 122000 seq 131433947462215
+12月 21 16:10:33.974809 control-desktop bash[57062]: PAD received 123000 seq 131433947463216
+12月 21 16:10:42.580599 control-desktop bash[57062]: PAD received 124000 seq 131433947464216
+12月 21 16:10:51.165448 control-desktop bash[57062]: PAD received 125000 seq 131433947465216
+12月 21 16:10:59.718716 control-desktop bash[57062]: PAD received 126000 seq 131433947466216
+12月 21 16:11:08.255304 control-desktop bash[57062]: PAD received 127000 seq 131433947467216
+12月 21 16:11:16.821036 control-desktop bash[57062]: PAD received 128000 seq 131433947468216
+12月 21 16:11:25.338449 control-desktop bash[57062]: PAD received 129000 seq 131433947469216
+12月 21 16:11:33.863832 control-desktop bash[57062]: PAD received 130000 seq 131433947470216
+12月 21 16:11:42.459629 control-desktop bash[57062]: PAD received 131000 seq 131433947471216
+12月 21 16:11:51.007236 control-desktop bash[57062]: PAD received 132000 seq 131433947472216
+12月 21 16:11:59.582967 control-desktop bash[57062]: PAD received 133000 seq 131433947473217
+12月 21 16:12:08.126304 control-desktop bash[57062]: PAD received 134000 seq 131433947474217
+12月 21 16:12:16.705945 control-desktop bash[57062]: PAD received 135000 seq 131433947475217
+12月 21 16:12:25.287787 control-desktop bash[57062]: PAD received 136000 seq 131433947476217
+12月 21 16:12:33.810760 control-desktop bash[57062]: PAD received 137000 seq 131433947477217
+12月 21 16:12:42.347477 control-desktop bash[57062]: PAD received 138000 seq 131433947478217
+12月 21 16:12:44.901903 control-desktop bash[57062]: neutral UDP gap, waiting for fresh input
+12月 21 16:12:44.901903 control-desktop bash[57062]: TIMEOUT: input cleared gap_ms=101.8 seq=131433947478502
+12月 21 16:12:44.904026 control-desktop bash[57062]: PAD received 138286 seq 131433947478525
+12月 21 16:12:44.904026 control-desktop bash[57062]: neutral confirmed: /aiformula_control/joy_node/joy
+12月 21 16:12:50.922315 control-desktop bash[57062]: PAD received 139000 seq 131433947479239
+12月 21 16:12:59.480798 control-desktop bash[57062]: PAD received 140000 seq 131433947480240
+12月 21 16:13:08.078432 control-desktop bash[57062]: PAD received 141000 seq 131433947481240
+12月 21 16:13:16.627376 control-desktop bash[57062]: PAD received 142000 seq 131433947482240
+12月 21 16:13:25.143344 control-desktop bash[57062]: PAD received 143000 seq 131433947483252
+12月 21 16:13:33.706803 control-desktop bash[57062]: PAD received 144000 seq 131433947484252
+12月 21 16:13:42.250738 control-desktop bash[57062]: PAD received 145000 seq 131433947485252
+12月 21 16:13:50.804049 control-desktop bash[57062]: PAD received 146000 seq 131433947486252
+12月 21 16:13:59.345710 control-desktop bash[57062]: PAD received 147000 seq 131433947487252
+12月 21 16:14:07.882490 control-desktop bash[57062]: PAD received 148000 seq 131433947488252
+12月 21 16:14:16.429382 control-desktop bash[57062]: PAD received 149000 seq 131433947489252

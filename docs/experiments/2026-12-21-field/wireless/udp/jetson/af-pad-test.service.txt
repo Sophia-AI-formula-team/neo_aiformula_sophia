@@ -1,0 +1,8 @@
+[Unit]
+Description=AIFormula DS4 telemetry test only
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/share/af-pad/link.py receive
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
