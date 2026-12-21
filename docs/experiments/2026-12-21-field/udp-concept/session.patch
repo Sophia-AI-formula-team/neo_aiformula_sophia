@@ -1,0 +1,77 @@
+--- a/ds4_udp/switch.py
++++ b/ds4_udp/switch.py
+@@ -18,7 +18,10 @@
+         pids['remap']=int(p.name)
+ pid,argv=pids['original']
+ owner=pids['remap']
+-assert '/home/workspace/install/launchers/share/launchers/config/joy.yaml' in argv
++concept='/home/conceptws/install/share/concept_field/config/joy.yaml' in argv
++assert concept or '/home/workspace/install/launchers/share/launchers/config/joy.yaml' in argv
++if concept:
++    assert b'/home/conceptws/install/lib/concept_field/field_throttle' in Path('/proc/%s/cmdline'%owner).read_bytes()
+ assert not list(Path('/dev/input').glob('js*'))
+ rclpy.init(args=[])
+ n=rclpy.create_node('af_pad_preflight')
+@@ -26,19 +29,40 @@
+ def status(m):
+     d=json.loads(m.data)
+     observed.append((time.monotonic(),d['manual_held'],any(d['command']),any(d['can_data'])))
+-n.create_subscription(String,'/aiformula_control/motor_controller/gate_status',status,10)
++motor_topic=('/concept/hardware' if concept else '/aiformula_control')+'/motor_controller/gate_status'
++n.create_subscription(String,motor_topic,status,10)
++gates=[];wheels=[]
++def gate(m):
++    d=json.loads(m.data)
++    gates.append((time.monotonic(),d['mode']=='disabled' and not d['output_enabled'] and
++        not d['manual_held'] and not d.get('vmin_active') and not d['linear_mps'] and not d['yaw_rps']))
++def rpm(m):
++    d=json.loads(m.data)
++    if d.get('valid') and 0<=time.time_ns()-d['wheel_source_ns']<200000000:
++        wheels.append((time.monotonic(),not d['leftRpm'] and not d['rightRpm']))
++if concept:
++    n.create_subscription(String,'/concept/gate/status',gate,10)
++    n.create_subscription(String,'/concept/vehicle_state',rpm,10)
++def confirm_idle():
++    if concept:
++        for label,samples in [('Concept output',gates),('wheels',wheels)]:
++            if len(samples)<5 or time.monotonic()-samples[-1][0]>.3 or not all(v for _,v in samples):
++                raise RuntimeError(label+' not confirmed idle')
++
+ raw=[]
+ n.create_subscription(Joy,TOPIC,lambda m:raw.append(True),10)
+ def spin(duration):
+     end=time.monotonic()+duration
+     while time.monotonic()<end:rclpy.spin_once(n,timeout_sec=.025)
+-spin(2)
++spin(3.5)
++confirm_idle()
+ assert len(observed)>=5 and time.monotonic()-observed[-1][0]<.3 and not any(any(x[1:]) for x in observed), 'motor not verified idle'
+ assert not raw and n.count_publishers(TOPIC)==1 and n.count_publishers(TOPIC+'_l2_throttle')==1
+ assert Path('/proc/%s/cmdline'%pid).read_bytes().decode().strip('\0').split('\0')==argv
+ (base/'original-command.txt').write_text(shlex.join(argv)+'\n')
+ os.kill(pid,signal.SIGINT)
+ spin(1.5)
++confirm_idle()
+ assert not Path('/proc/%s'%pid).exists() and n.count_publishers(TOPIC)==0
+ assert n.count_publishers(TOPIC+'_l2_throttle')==1
+ n.destroy_node()
+--- a/ds4_udp/reconnect.py
++++ b/ds4_udp/reconnect.py
+@@ -54,7 +54,7 @@
+     if check:return '手柄回中检查通过，未切换。'
+     result=sp.run(['/bin/bash','-c','source /opt/ros/foxy/setup.bash && exec /usr/bin/python3 ~/.local/share/af-pad/switch.py --live'],capture_output=True,text=True,timeout=30)
+     if result.returncode:
+-        raise RuntimeError('切换未完成。请保持车辆固定，检查 MapAssist、原发布者及电机零输出。\n'+result.stderr[-320:])
++        raise RuntimeError('切换未完成。请保持车辆固定，检查 MapAssist 或 Concept、原发布者及电机零输出。\n'+result.stderr[-320:])
+     for i in range(30):
+         time.sleep(.4)
+         if not service('af-pad-ros'):break
+@@ -84,7 +84,7 @@
+ if __name__=='__main__':
+     cli=REMOTE and sys.argv[1:] in (['--confirmed'],['--check'])
+     if not cli:
+-        if dialog('question','接入当前 MapAssist 的实车手柄话题？\n\n请先固定车辆、隔离动力或架空驱动轮，确认已停用自动驾驶、现场能急停。松开扳机并回中。\n\n确认后手柄可能驱动车辆。'):sys.exit(0)
++        if dialog('question','接入当前 MapAssist 或 Concept 的实车手柄话题？\n\n请先固定车辆、隔离动力或架空驱动轮，确认已停用自动驾驶、现场能急停。松开扳机并回中。\n\n确认后手柄可能驱动车辆。'):sys.exit(0)
+     try:
+         msg=car('--check' in sys.argv) if REMOTE else pc()
+     except Exception as e:
