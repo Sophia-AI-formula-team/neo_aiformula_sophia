@@ -1,0 +1,49 @@
+--- a/zed_camera_component.cpp
++++ b/zed_camera_component.cpp
+@@ -3900,7 +3900,7 @@
+     RCLCPP_INFO(get_logger(), "*** CAMERA OPENING ***");
+ 
+     mInitParams.camera_fps = mCamGrabFrameRate;
+-    mInitParams.grab_compute_capping_fps = static_cast<float>(mPubFrameRate);
++    mInitParams.grab_compute_capping_fps = 0;
+     mInitParams.camera_resolution = static_cast<sl::RESOLUTION>(mCamResol);
+ 
+     if (mCamSerialNumber > 0) {
+@@ -5865,6 +5865,7 @@
+   // <---- Grab Runtime parameters
+ 
+   // Infinite grab thread
++  uint64_t test_grabs = 0;
+   while (1) {
+     try {
+       if (mUseSimTime && !mClockAvailable) {
+@@ -6026,6 +6027,10 @@
+         // <---- Grab errors?
+ 
+         mFrameCount++;
++        ++test_grabs;
++        if (test_grabs % 120 == 0) {
++          RCLCPP_INFO_STREAM(get_logger(), "probe60 grabs=" << test_grabs);
++        }
+ 
+         if (mGnssFusionEnabled) {
+           // Process Fusion data
+@@ -6108,7 +6113,8 @@
+ 
+       // ----> Retrieve Image/Depth data if someone has subscribed to
+       // Retrieve data if there are subscriber to topics
+-      if (areVideoDepthSubscribed()) {
++      // Test-only: keep native SDK grab, retrieve and publish every second fresh frame.
++      if (test_grabs % 2 == 0 && areVideoDepthSubscribed()) {
+         DEBUG_STREAM_VD("Retrieving video/depth data");
+         retrieveVideoDepth();
+ 
+@@ -7386,7 +7392,7 @@
+ 
+   double elapsed_usec = mVdPubFreqTimer.toc() * 1e6;
+ 
+-  if (elapsed_usec < vd_period_usec) {
++  if (false && elapsed_usec < vd_period_usec) {
+     rclcpp::sleep_for(
+       std::chrono::microseconds(
+         static_cast<int>(vd_period_usec - elapsed_usec)));

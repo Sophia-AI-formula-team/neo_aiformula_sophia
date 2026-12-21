@@ -102,3 +102,7 @@
 ### 14:03–14:07 原生 60 Hz
 
 [实测 ZED X → ROS → D19R，原配置与去限频对照](zed-latency/hz60/README.md)
+
+### 14:08–14:11 原生取帧与隔帧发布
+
+[60 Hz 取帧、30 Hz 发布三组对照](zed-latency/hz6030/README.md)
