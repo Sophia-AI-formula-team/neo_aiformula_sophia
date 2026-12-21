@@ -4,7 +4,7 @@
 
 [Drive 当日目录](https://drive.google.com/drive/folders/17wmD7X8MIXvSsMQt2HJ4HgrkRiO7Poy9) · [GitHub 当日记录](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/tree/experiment/field-20261221/docs/experiments/2026-12-21-field) · [无线和手柄变动](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/blob/experiment/field-20261221/docs/experiments/2026-12-21-field/wireless/README.md)
 
-原件仍在车端。本机目录为 integration/field-20261221/archive/vehicle/ 。车端 concept-field 在本机同名目录，其余车端路径按原目录保存。已逐文件校验 1921 个源文件，合计 2,889,910,800 字节。另导出两端手柄服务日志。最后一场仍在写入，15:52:47 的快照校验到 201866471 字节，16:14:17.323 截止。最后自动记录为 15:57:33.003。16:17:34 复核后续 772 条门控记录均 disabled，未出现第四个 bag。
+原件仍在车端。本机目录为 integration/field-20261221/archive/vehicle/ 。车端 concept-field 在本机同名目录，其余车端路径按原目录保存。已逐文件校验 1921 个源文件，合计 2,943,051,922 字节。另导出两端手柄服务日志。最后一场 16:18:29.740 已写入 close。04 是 16:14:17 的在写快照，05 是退出后的 13 份完整替换文件。请按 04、05 顺序还原。最终一场最后自动记录为 15:57:33.003。
 
 ## 01–03 录包
 
@@ -57,11 +57,15 @@
 | 20261221-145540-C-vehicle-862837.jsonl | 14:55:40.683 – 14:56:52.742 | 469 | 0 | — | 2141624 |
 | 20261221-151638-C-vehicle-687767.jsonl | 15:16:38.683 – 15:25:29.758 | 7848 | 58.2 | 15:21:35.075 | 121673473 |
 | 20261221-152551-C-vehicle-5a9c9e.jsonl | 15:25:51.976 – 15:38:35.047 | 11338 | 85.0 | 15:29:32.912 | 134881323 |
-| 20261221-155247-C-vehicle-5a35a6.jsonl | 15:52:47.213 – 16:14:17.323 | 20161 | 88.5 | 15:57:33.003 | 201866471 |
+| 20261221-155247-C-vehicle-5a35a6.jsonl | 15:52:47.213 – 16:18:29.740 | 24168 | 88.5 | 15:57:33.003 | 254990046 |
+
+## 05 收车更新
+
+15:52 场次退出后，最终 JSONL 为 254990046 字节。04 之后的 988 条门控状态均为 disabled。16:18:30.045 CAN 接收节点收到 SIGINT，16:18:30.329 报退出码 −6。主程序、电机节点和控制门均正常结束。异常发生在退出阶段，不能解释行驶时的停顿。05 已含最终整份场次日志、终端、ROS 和手柄变动文件。覆盖解包后已在本机校验全部 1907 份日志及附件。
 
 ## 下载和还原
 
-每个编号可单独下载。01 是完整 ZIP，02、03 各三卷，04 五卷。下载同组全部分卷，放进同一目录。逐卷比对下方 SHA-256，按编号顺序拼接，再比对完整文件。以下命令在 Linux 终端执行，解包后按各包内 README 操作。不要在连接实车控制网络时回放。
+每个编号可单独下载。01 是完整 ZIP，02、03 各三卷，04 五卷。05 是单个 tar.zst 文件。下载同组全部分卷，放进同一目录。逐卷比对下方 SHA-256，按编号顺序拼接，再比对完整文件。以下命令在 Linux 终端执行，解包后按各包内 README 操作。不要在连接实车控制网络时回放。
 
 ~~~bash
 cat 02_Concept_20261221_152749.zip.00[123] > 02_Concept_20261221_152749.zip
@@ -73,6 +77,8 @@ unzip 03_Concept_20261221_155530.zip -d bag03
 mkdir -p logs
 tar --zstd -xf 04_Logs_20261221.tar.zst -C logs
 (cd logs/vehicle && sha256sum -c ../logs.sha256)
+tar --zstd -xf 05_Final_20261221.tar.zst -C logs
+(cd logs/vehicle && sha256sum -c ../final-logs.sha256)
 ~~~
 
 ## Drive 回读
@@ -91,6 +97,7 @@ tar --zstd -xf 04_Logs_20261221.tar.zst -C logs
 | [04_Logs_20261221.tar.zst.003](https://drive.google.com/file/d/1fdoDNfapIxbQKEaHsrrUUk9Jmc3d4Bbi/view?usp=drivesdk) | 98566144 | 一致 |
 | [04_Logs_20261221.tar.zst.004](https://drive.google.com/file/d/1ADUGILf_i5tC52KoDnLS_qEmA_zJ2qSZ/view?usp=drivesdk) | 98566144 | 一致 |
 | [04_Logs_20261221.tar.zst.005](https://drive.google.com/file/d/1AoABKfp_NB5V7EWIUmuBZjn7pAoYr1CA/view?usp=drivesdk) | 11262235 | 一致 |
+| [05_Final_20261221.tar.zst](https://drive.google.com/file/d/1US3rGTSio-oopLqdzlrsGsH28GlJ4Ds9/view?usp=drivesdk) | 23826343 | 一致 |
 
 ### 各下载文件 SHA-256
 
@@ -107,6 +114,7 @@ e625d208d50b7053bb278bab92263cbfd40c8c0d03af68f391ca9f1f67c10069  03_Concept_202
 4565cfab190b704e331999ef63ded6fdc2aa93f840688aaee415776b8d46d92f  04_Logs_20261221.tar.zst.003
 bb0427041cf14de818fab13e586e079760fa0b04a929d8240e6a6b2b33e93bb5  04_Logs_20261221.tar.zst.004
 4e3b2de099463e30a31ac040867a1432587c68fd22fa5632dae6e819a8ba1351  04_Logs_20261221.tar.zst.005
+3f22bb511daa34144a8d3fb05e0d9f49a8bbb9f63fd2a0548aa7b3c3e23ce602  05_Final_20261221.tar.zst
 ~~~
 
 ### 拼接后 SHA-256
@@ -119,7 +127,7 @@ bb0427041cf14de818fab13e586e079760fa0b04a929d8240e6a6b2b33e93bb5  04_Logs_202612
 
 ## 本目录附件
 
-- [源文件清单](checks/local.sha256)及 [04 日志解包清单](checks/logs.sha256)，在对应 vehicle 目录内使用 sha256sum -c 校验。前者含录包，后者含车端手柄 journal 导出。车端仍在写的文件以快照长度为准。
+- [源文件清单](checks/local.sha256)及 [04 日志解包清单](checks/logs.sha256)，在对应 vehicle 目录内使用 sha256sum -c 校验。local.sha256 对应 04 时点含录包的快照。最终版见[全部源文件](checks/final-source.sha256)及[04 + 05 日志合并清单](checks/final-logs.sha256)。
 - [终端日志](terminals/)保留失败启动，GitHub 副本隐去设备序列号。原始版在 04。
 - [OA 实拍和诊断](oa/)仅为当天捕获。10:46:18、10:49:06、11:06:55 三组分别匹配 53、50、56 帧，状态均为 insufficient_visible_band。第三组有 56 帧提前绕行预览，实际采纳 0 帧。视频仅作现场证据。
 - [手柄服务、版本和时间线](../wireless/README.md)与[当日操作日志](../journal/README.md)。

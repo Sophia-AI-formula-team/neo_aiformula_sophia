@@ -46,3 +46,7 @@
 本机 integration/field-20261221/run1552/，大文件未提交。
 - 20261221-155247-C-vehicle-5a35a6.jsonl 快照 SHA256 87aa7db8addf0b3d1d05560d80b9d50890ae4b7fdf882399fa35362fddc5767d
 - bag/concept_20261221_155530_da1ed03a5bc2437599b905cc764bcace_0.db3 SHA256 f49fd05d4ec3260826ff50edacd29fa289f217f43004c44d3f320d63505cc4fa
+
+## 收车补记
+
+上述复盘采用 16:00 的初始快照。现已收齐 16:18:29.740 关闭前全部事件，最后自动为 15:57:33.003。CAN 接收节点在 16:18:30 收到 SIGINT 后退出码 −6，主程序、控制门、电机正常退出。[最终场次文件和还原步骤](../archive/README.md) · [退出日志](../archive/terminals/20261221-155242-C-vehicle-56394.log)

@@ -3078,3 +3078,43 @@ OK 相机、IMU、车体描述和两套启动配置已解析，未启动 ROS 节
 [zed_wrapper-3]
 [zed_wrapper-3] [INFO] [1797835970.598183535] [aiformula_sensing.zed_node]: *** Subscribers ***
 [field_drive-14] [INFO] [1797835976.969802093] [concept_yolop]: /home/conceptws/YOLOP_D/b1.pth device=cuda, native FP32 decoder input channels=()
+[INFO] [field_panel-15]: process has finished cleanly [pid 56777]
+[INFO] [field_drive-14]: sending signal 'SIGINT' to process[field_drive-14]
+[INFO] [concept_control_gate-13]: sending signal 'SIGINT' to process[concept_control_gate-13]
+[INFO] [concept_vehicle_state-12]: sending signal 'SIGINT' to process[concept_vehicle_state-12]
+[INFO] [motor_controller-11]: sending signal 'SIGINT' to process[motor_controller-11]
+[INFO] [socket_can_sender_node_exe-10]: sending signal 'SIGINT' to process[socket_can_sender_node_exe-10]
+[INFO] [socket_can_receiver_node_exe-9]: sending signal 'SIGINT' to process[socket_can_receiver_node_exe-9]
+[INFO] [field_throttle-8]: sending signal 'SIGINT' to process[field_throttle-8]
+[INFO] [joy_node-7]: sending signal 'SIGINT' to process[joy_node-7]
+[INFO] [gyro_odometry_publisher-6]: sending signal 'SIGINT' to process[gyro_odometry_publisher-6]
+[INFO] [vn_sensor_msgs-5]: sending signal 'SIGINT' to process[vn_sensor_msgs-5]
+[INFO] [vectornav-4]: sending signal 'SIGINT' to process[vectornav-4]
+[INFO] [socket_can_sender_node_exe-10]: process has finished cleanly [pid 56699]
+[INFO] [zed_wrapper-3]: sending signal 'SIGINT' to process[zed_wrapper-3]
+[INFO] [joint_state_publisher-2]: sending signal 'SIGINT' to process[joint_state_publisher-2]
+[INFO] [robot_state_publisher-1]: sending signal 'SIGINT' to process[robot_state_publisher-1]
+[socket_can_sender_node_exe-10] [INFO] [1797837510.042935544] [rclcpp]: signal_handler(signal_value=2)
+[socket_can_receiver_node_exe-9] [INFO] [1797837510.045612967] [rclcpp]: signal_handler(signal_value=2)
+[socket_can_receiver_node_exe-9] terminate called without an active exception
+[joy_node-7] [INFO] [1797837510.051834442] [rclcpp]: signal_handler(signal_value=2)
+[gyro_odometry_publisher-6] [0m[INFO] [1797837510.056509412] [rclcpp]: signal_handler(signal_value=2)[0m
+[vn_sensor_msgs-5] [INFO] [1797837510.070360208] [rclcpp]: signal_handler(signal_value=2)
+[vectornav-4] [INFO] [1797837510.079698404] [rclcpp]: signal_handler(signal_value=2)
+[zed_wrapper-3] [INFO] [1797837510.083147959] [rclcpp]: signal_handler(signal_value=2)
+[robot_state_publisher-1] [INFO] [1797837510.090745793] [rclcpp]: signal_handler(signal_value=2)
+[INFO] [gyro_odometry_publisher-6]: process has finished cleanly [pid 56691]
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 56681]
+[INFO] [vn_sensor_msgs-5]: process has finished cleanly [pid 56689]
+[INFO] [vectornav-4]: process has finished cleanly [pid 56687]
+[field_drive-14] /home/conceptws/.venv/lib/python3.8/site-packages/torch/_utils.py:776: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+[field_drive-14]   return self.fget.__get__(instance, owner)()
+[INFO] [joy_node-7]: process has finished cleanly [pid 56693]
+[INFO] [field_throttle-8]: process has finished cleanly [pid 56695]
+[INFO] [motor_controller-11]: process has finished cleanly [pid 56701]
+[INFO] [concept_control_gate-13]: process has finished cleanly [pid 56720]
+[INFO] [joint_state_publisher-2]: process has finished cleanly [pid 56683]
+[INFO] [concept_vehicle_state-12]: process has finished cleanly [pid 56703]
+[ERROR] [socket_can_receiver_node_exe-9]: process has died [pid 56697, exit code -6, cmd '/home/workspace/install/ros2_socketcan/lib/ros2_socketcan/socket_can_receiver_node_exe --ros-args -r __node:=socket_can_receiver -r __ns:=/aiformula_sensing --params-file /tmp/launch_params_tyxai_aw --params-file /tmp/launch_params_y_9u9aag -r from_can_bus:=/aiformula_sensing/vehicle_info'].
+[INFO] [field_drive-14]: process has finished cleanly [pid 56775]
+[INFO] [zed_wrapper-3]: process has finished cleanly [pid 56685]
