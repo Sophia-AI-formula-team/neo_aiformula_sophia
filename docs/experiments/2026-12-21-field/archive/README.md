@@ -4,7 +4,7 @@
 
 [Drive 当日目录](https://drive.google.com/drive/folders/17wmD7X8MIXvSsMQt2HJ4HgrkRiO7Poy9) · [GitHub 当日记录](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/tree/experiment/field-20261221/docs/experiments/2026-12-21-field) · [无线和手柄变动](https://github.com/Sophia-AI-formula-team/neo_aiformula_sophia/blob/experiment/field-20261221/docs/experiments/2026-12-21-field/wireless/README.md)
 
-原件仍在车端。本机目录为 integration/field-20261221/archive/vehicle/ 。车端 concept-field 在本机同名目录，其余车端路径按原目录保存。已逐文件校验 1921 个源文件，合计 2,943,051,922 字节。另导出两端手柄服务日志。最后一场 16:18:29.740 已写入 close。04 是 16:14:17 的在写快照，05 是退出后的 13 份完整替换文件。请按 04、05 顺序还原。最终一场最后自动记录为 15:57:33.003。
+16:25 已清理车端已归档的 Concept 实验记录。原始数据保留在本机和本 Drive 目录。本机目录为 integration/field-20261221/archive/vehicle/ 。车端 concept-field 在本机同名目录，其余车端路径按原目录保存。已逐文件校验 1921 个源文件，合计 2,943,051,922 字节。另导出两端手柄服务日志。最后一场 16:18:29.740 已写入 close。04 是 16:14:17 的在写快照，05 是退出后的 13 份完整替换文件。请按 04、05 顺序还原。最终一场最后自动记录为 15:57:33.003。
 
 ## 01–03 录包
 
@@ -131,3 +131,5 @@ bb0427041cf14de818fab13e586e079760fa0b04a929d8240e6a6b2b33e93bb5  04_Logs_202612
 - [终端日志](terminals/)保留失败启动，GitHub 副本隐去设备序列号。原始版在 04。
 - [OA 实拍和诊断](oa/)仅为当天捕获。10:46:18、10:49:06、11:06:55 三组分别匹配 53、50、56 帧，状态均为 insufficient_visible_band。第三组有 56 帧提前绕行预览，实际采纳 0 帧。视频仅作现场证据。
 - [手柄服务、版本和时间线](../wireless/README.md)与[当日操作日志](../journal/README.md)。
+
+[车端清理回执](checks/removed.tsv) · [现场复查](checks/post.log)
