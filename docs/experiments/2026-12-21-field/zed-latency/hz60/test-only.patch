@@ -1,0 +1,20 @@
+--- a/zed_camera_component.cpp
++++ b/zed_camera_component.cpp
+@@ -3900,7 +3900,7 @@
+     RCLCPP_INFO(get_logger(), "*** CAMERA OPENING ***");
+ 
+     mInitParams.camera_fps = mCamGrabFrameRate;
+-    mInitParams.grab_compute_capping_fps = static_cast<float>(mPubFrameRate);
++    mInitParams.grab_compute_capping_fps = 0;
+     mInitParams.camera_resolution = static_cast<sl::RESOLUTION>(mCamResol);
+ 
+     if (mCamSerialNumber > 0) {
+@@ -7386,7 +7386,7 @@
+ 
+   double elapsed_usec = mVdPubFreqTimer.toc() * 1e6;
+ 
+-  if (elapsed_usec < vd_period_usec) {
++  if (false && elapsed_usec < vd_period_usec) {
+     rclcpp::sleep_for(
+       std::chrono::microseconds(
+         static_cast<int>(vd_period_usec - elapsed_usec)));

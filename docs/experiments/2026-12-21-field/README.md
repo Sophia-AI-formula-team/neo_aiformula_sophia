@@ -98,3 +98,7 @@
 ### 13:57–14:01 ZED X
 
 [发布前延迟、SDK 直接取帧与限频对照](zed-latency/README.md)
+
+### 14:03–14:07 原生 60 Hz
+
+[实测 ZED X → ROS → D19R，原配置与去限频对照](zed-latency/hz60/README.md)
