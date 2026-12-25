@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+case "${1:-}" in
+    oa) launch_file=oa.launch.py ;;
+    lya) launch_file=lya.launch.py ;;
+    *)
+        echo 'Usage: launch-standalone {oa|lya} [launch arguments]' >&2
+        exit 2
+        ;;
+esac
+shift
+
+workspace_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source /home/workspace/install/setup.bash
+source "$workspace_dir/install/local_setup.bash"
+exec ros2 launch "$workspace_dir/$launch_file" "$@"

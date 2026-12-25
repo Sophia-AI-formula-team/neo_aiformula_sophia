@@ -2,6 +2,7 @@ import os
 import os.path as osp
 import time
 from pathlib import Path
+from runpy import run_path
 from typing import Tuple
 
 from ament_index_python.packages import get_package_share_directory
@@ -267,6 +268,8 @@ def create_socket_can_sender():
 
 
 def generate_launch_description():
+    lock_path = Path(__file__).resolve().with_name("allnodes_lock.py")
+    acquire_lock = run_path(str(lock_path))["acquire_allnodes_lock"]
     launchers_dir = get_package_share_directory("launchers")
     vehicle_dir = get_package_share_directory("vehicle")
     motor_controller_dir = get_package_share_directory("motor_controller")
@@ -475,6 +478,7 @@ def generate_launch_description():
 
     return LaunchDescription(
         [
+            OpaqueFunction(function=acquire_lock),
             SetEnvironmentVariable(name="RCUTILS_COLORIZED_OUTPUT", value="1"),
             SetEnvironmentVariable(name="LD_PRELOAD", value="/lib/aarch64-linux-gnu/libgomp.so.1"),
             *launch_args,
