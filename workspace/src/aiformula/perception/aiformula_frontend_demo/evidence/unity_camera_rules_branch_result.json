@@ -1,0 +1,42 @@
+{
+  "result": {
+    "complete": true,
+    "reason": "Full lap",
+    "scenario": "inner_moving",
+    "progress_m": 279.373871,
+    "reference_length_m": 279.351,
+    "max_error_m": 5.173947,
+    "sim_seconds": 120.980148,
+    "play_wall_seconds": 121.2720899,
+    "requested_camera_hz": 15,
+    "boundary_check": "wheel_surface",
+    "final_wheels_on_pavement": true,
+    "processed_frames": 662,
+    "supported_frames": 649,
+    "longest_missing_run": 13,
+    "cone_contact": false,
+    "cone_count": 2,
+    "cones_cleared": 2,
+    "moving_cone_index": 1,
+    "moving_cone_travel_m": 4.166668,
+    "moving_cone_lateral_span_m": 0.899987459,
+    "moving_cone_contact": false
+  },
+  "semantic_backend": "rules",
+  "semantic_rules": "asphalt-green-crosswalk-v27",
+  "straight_command_speed_cap_m_s": 2.0,
+  "straight_lookahead_m": 6.9,
+  "full_lookahead_m": 11.5,
+  "avoidance_side_switches": 0,
+  "matched_lap_sector": {
+    "start_m": 267.5,
+    "end_m": 271.2,
+    "compare_ahead_m": 3.5,
+    "prior_peak_left_m": 0.764,
+    "current_peak_left_m": 0.295,
+    "prior_peak_yaw_command_rad_s": 0.411,
+    "current_peak_yaw_command_rad_s": 0.184
+  },
+  "note": "Closed-loop Unity simulation evidence. The two runs share the scenario and route sector. The camera frames and vehicle poses differ.",
+  "wheel_on_pavement_frames": 662
+}
