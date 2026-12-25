@@ -2,6 +2,7 @@ import os
 import os.path as osp
 import time
 from pathlib import Path
+from runpy import run_path
 from typing import Tuple
 
 from ament_index_python.packages import get_package_share_directory
@@ -157,6 +158,7 @@ def create_lane_line_publisher_node(context: LaunchContext) -> Tuple[Node]:
                 ("mask_image", topic_names["perception"]["mask_image"]),
                 ("annotated_mask_image", topic_names["perception"]["annotated_mask_image"]),
                 ("dynamic_roi_image", "/aiformula_perception/lane_line_publisher/dynamic_roi_image"),
+                ("dynamic_roi_mask", "/aiformula_perception/lane_line_publisher/dynamic_roi_mask"),
                 ("linear_fit_image", "/aiformula_perception/lane_line_publisher/linear_fit_image"),
                 ("vehicle_fit_image", "/aiformula_perception/lane_line_publisher/vehicle_fit_image"),
                 ("lane_lines/left", topic_names["perception"]["lane_lines"]["left"]),
@@ -266,6 +268,8 @@ def create_socket_can_sender():
 
 
 def generate_launch_description():
+    lock_path = Path(__file__).resolve().with_name("allnodes_lock.py")
+    acquire_lock = run_path(str(lock_path))["acquire_allnodes_lock"]
     launchers_dir = get_package_share_directory("launchers")
     vehicle_dir = get_package_share_directory("vehicle")
     motor_controller_dir = get_package_share_directory("motor_controller")
@@ -316,6 +320,11 @@ def generate_launch_description():
                 LaunchConfiguration("game_pad"),
                 ".yaml",
             ],
+        ),
+        DeclareLaunchArgument(
+            "motor_cmd_topic",
+            default_value="/aiformula_control/game_pad/cmd_vel",
+            description="Twist input for the original motor controller.",
         ),
         DeclareLaunchArgument("can_interface", default_value="can0"),
         DeclareLaunchArgument("can_ready_timeout_sec", default_value="120.0"),
@@ -461,7 +470,7 @@ def generate_launch_description():
                 LaunchConfiguration("button_layout_config"),
         ],
         remappings=[
-            ("sub_speed_command", "/aiformula_control/game_pad/cmd_vel"),
+            ("sub_speed_command", LaunchConfiguration("motor_cmd_topic")),
             ("pub_can", "/aiformula_control/motor_controller/reference_signal"),
         ],
     )
@@ -471,6 +480,7 @@ def generate_launch_description():
 
     return LaunchDescription(
         [
+            OpaqueFunction(function=acquire_lock),
             SetEnvironmentVariable(name="RCUTILS_COLORIZED_OUTPUT", value="1"),
             SetEnvironmentVariable(name="LD_PRELOAD", value="/lib/aarch64-linux-gnu/libgomp.so.1"),
             *launch_args,

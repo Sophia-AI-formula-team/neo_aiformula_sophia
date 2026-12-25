@@ -24,6 +24,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <std_msgs/msg/header.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 
@@ -383,7 +384,7 @@ private:
     void cacheColor(ColorImage msg);
     std::function<green_boundary::Surface(double, double)> pavementSampler(
         const cv::Size &size, double stamp) const;
-    void findLaneLines(const cv::Mat& mask, const builtin_interfaces::msg::Time& timestamp, bool calibrated_frame,
+    void findLaneLines(const cv::Mat& mask, const std_msgs::msg::Header& header, bool calibrated_frame,
                        LaneLines& lane_lines) const;
     void resolveDoubleMarking(const cv::Mat& mask, bool calibrated_frame, double t,
         const std::optional<association::Pose>& pose, const std::array<ImageLineFit, 2>& prior_tracking,
@@ -397,6 +398,7 @@ private:
 
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr mask_image_sub_, color_image_sub_;
     rclcpp::TimerBase::SharedPtr color_qos_timer_;
+    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr dynamic_roi_mask_pub_;
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr dynamic_roi_image_pub_, linear_fit_image_pub_,
         vehicle_fit_image_pub_;
     std::deque<ColorImage> colors_;
@@ -1339,6 +1341,34 @@ void blendPolygon(cv::Mat& image, const std::vector<cv::Point>& polygon, const c
     cv::polylines(image, polygons, true, color, 2, cv::LINE_AA);
 }
 
+// OA 2.2: export the lane interior, not the colored ROI search visualization.
+// An all-zero mask means that a usable pair of current lane fits is unavailable.
+void publishDynamicRoiMask(const rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr& publisher,
+                           const cv::Mat& source, const std_msgs::msg::Header& header,
+                           const FrameResult& result) {
+    cv::Mat mask = cv::Mat::zeros(source.size(), CV_8U);
+    const auto& left = result.side_results[LEFT];
+    const auto& right = result.side_results[RIGHT];
+    if (left.status == "ok" && right.status == "ok" &&
+        left.current_line.valid && right.current_line.valid) {
+        for (int v = 0; v < mask.rows; ++v) {
+            const double l = left.current_line.a * v + left.current_line.b;
+            const double r = right.current_line.a * v + right.current_line.b;
+            if (!std::isfinite(l) || !std::isfinite(r) || l >= r || r < 0 || l >= mask.cols) continue;
+            const int lo = static_cast<int>(std::ceil(std::max(0.0, l)));
+            const int hi = static_cast<int>(std::floor(std::min(double(mask.cols - 1), r)));
+            if (hi >= lo) mask.row(v).colRange(lo, hi + 1).setTo(255);
+        }
+        cv::Mat global = cv::Mat::zeros(source.size(), CV_8U);
+        if (result.global_roi_polygon.size() >= 3) {
+            cv::fillPoly(global, std::vector<std::vector<cv::Point>>{result.global_roi_polygon}, 255);
+        }
+        cv::bitwise_and(mask, global, mask);
+    }
+    cv_bridge::CvImage output(header, "mono8", mask);
+    publisher->publish(*output.toImageMsg());
+}
+
 void publishDynamicRoiVisualization(const rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr& publisher,
                                     const cv::Mat& source_mask, const builtin_interfaces::msg::Time& timestamp,
                                     const FrameResult& frame_result, const DynamicRoiProcessor& processor) {
@@ -1588,6 +1618,7 @@ void LaneLinePublisher::initConnections() {
                        create_publisher<sensor_msgs::msg::PointCloud2>("lane_lines/right", queue_size),
                        create_publisher<sensor_msgs::msg::PointCloud2>("lane_lines/center", queue_size)};
 
+    dynamic_roi_mask_pub_ = create_publisher<sensor_msgs::msg::Image>("dynamic_roi_mask", queue_size);
     dynamic_roi_image_pub_ = create_publisher<sensor_msgs::msg::Image>("dynamic_roi_image", queue_size);
     linear_fit_image_pub_ = create_publisher<sensor_msgs::msg::Image>("linear_fit_image", queue_size);
     vehicle_fit_image_pub_ = create_publisher<sensor_msgs::msg::Image>("vehicle_fit_image", queue_size);
@@ -1757,14 +1788,15 @@ void LaneLinePublisher::imageCallback(const sensor_msgs::msg::Image::SharedPtr m
 
     selectCalibration(*msg);
     LaneLines lane_lines;
-    findLaneLines(cv_img->image, msg->header.stamp, msg->header.frame_id == camera_frame_id_, lane_lines);
+    findLaneLines(cv_img->image, msg->header, msg->header.frame_id == camera_frame_id_, lane_lines);
     publishLaneLines(lane_lines, msg->header.stamp);
 }
 
-void LaneLinePublisher::findLaneLines(const cv::Mat& mask, const builtin_interfaces::msg::Time& timestamp,
+void LaneLinePublisher::findLaneLines(const cv::Mat& mask, const std_msgs::msg::Header& header,
                                       bool calibrated_frame, LaneLines& lane_lines) const {
     if (!g_dynamic_roi_processor) return;
 
+    const auto& timestamp = header.stamp;
     const double t = rclcpp::Time(timestamp).seconds();
     if (t < last_mask_stamp_) g_dynamic_roi_processor->restoreTracking({});
     if (t <= last_mask_stamp_ || t - last_mask_stamp_ > max_prediction_age_) anchor_pose_ = {};
@@ -1793,6 +1825,7 @@ void LaneLinePublisher::findLaneLines(const cv::Mat& mask, const builtin_interfa
         resolveDoubleMarking(mask, calibrated_frame, t, pose, prior_tracking, frame_result, cfg, lane_lines, contour_points);
     lane_lines.center.points = makeCenterFromSides(lane_lines.left.points, lane_lines.right.points);
     contour_points[CENTER] = lane_lines.center.points;
+    publishDynamicRoiMask(dynamic_roi_mask_pub_, mask, header, frame_result);
     publishDynamicRoiVisualization(dynamic_roi_image_pub_, mask, timestamp, frame_result, *g_dynamic_roi_processor);
     publishLinearFitVisualization(linear_fit_image_pub_, mask, timestamp, frame_result);
     if (debug_) publishAnnotatedMask(frame_result.cleaned_mask, timestamp, lane_lines);

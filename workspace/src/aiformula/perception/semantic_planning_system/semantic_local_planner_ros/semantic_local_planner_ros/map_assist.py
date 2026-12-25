@@ -26,7 +26,7 @@ from semantic_planner_core.rough_topology import OfficialRoute
 from semantic_planner_core.route_fusion import build_fused_route, build_odom_reference
 from semantic_planner_core.anchored_topology import anchored_graph
 from semantic_planner_core.traffic_route import OfficialToOdom, TopologyGraph
-from semantic_planner_core.traffic_light_filter import TrafficLightFilter
+from semantic_planner_core.traffic_light_filter import NON_RED_STATES, TrafficLightFilter
 from semantic_planner_core.smooth_detour import SmoothDetourTracker, build_smooth_detour
 
 
@@ -56,6 +56,10 @@ class MapAssist(Node):
         defaults = {
             "odom_topic": "/aiformula_sensing/gyro_odometry_publisher/odom",
             "avoidance_flag_topic": "/lane_stop_flag",
+            "oa_ready_topic": "",
+            "manual_state_topic": "",
+            "manual_oa_status_topic": "",
+            "oa_failover_guard": False,
             "avoidance_initially_idle": False,
             "branch_active_topic": "/map_assist/branch_active",
             "reset_topic": "/map_assist/reset",
@@ -93,6 +97,7 @@ class MapAssist(Node):
             "enable_traffic_control": False,
             "traffic_light_topic": "/map_assist/traffic_light_input",
             "traffic_stop_flag_topic": "/flag_stop",
+            "traffic_stop_flag_timeout_sec": 0.0,
             "traffic_vote_window_sec": 0.5,
             "traffic_vote_min_samples": 3,
             "traffic_red_rearm_sec": 2.0,
@@ -150,6 +155,7 @@ class MapAssist(Node):
         # Event state stays latched until an explicit opposite event. Unknown
         # startup state cannot accidentally compete with an active avoidance.
         self.avoidance_active = False if self.p["avoidance_initially_idle"] else None
+        self.oa_ready_time = -math.inf
         self.branch_active = False
         self.resume_after = 0.0
         self.odom = None
@@ -164,6 +170,8 @@ class MapAssist(Node):
             window_sec=self.p["traffic_vote_window_sec"],
             min_samples=self.p["traffic_vote_min_samples"],
         )
+        self.green_on_last_frame = False
+        self.green_frames_since_red = 0
         self.traffic_light_raw = "unknown"
         self.traffic_light = "unknown"
         self.traffic_mode = "normal"
@@ -173,7 +181,6 @@ class MapAssist(Node):
         self.stop_committed = False
         self.traffic_event_consumed = False
         self.red_preview_unconfirmed = False
-        self.red_preview_green_seen = False
         self.red_last_confirmed_at = -math.inf
         self.last_red_observed_at = -math.inf
         self.detour_green_seen = False
@@ -203,6 +210,12 @@ class MapAssist(Node):
         self.visual_motion_ready = False
         self.last_cmd_time = -math.inf
         self.velocity_gate_reason = "waiting_controller_command"
+        self.manual_held = False
+        self.manual_transition_ns = None
+        self.manual_signal_pending = False
+        self.manual_oa_pending = False
+        self.oa_health_stamp = None
+        self.oa_fault = None
         self._fusion_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="map_fusion")
         self._fusion_future = None
         self._pending_fusion = None
@@ -214,6 +227,21 @@ class MapAssist(Node):
             self.point_pubs[label] = self.create_publisher(Pose2D, self.p[f"output_point_{label}_topic"], 10)
         self.create_subscription(Odometry, self.p["odom_topic"], self._on_odom, 10)
         self.create_subscription(Bool, self.p["avoidance_flag_topic"], self._on_avoidance, 10)
+        if self.p["oa_ready_topic"]:
+            self.create_subscription(Bool, self.p["oa_ready_topic"], self._on_oa_ready, 10)
+        if self.p["manual_state_topic"]:
+            from semantic_vehicle_wiring.manual_handoff import read_state
+
+            self._read_handoff_state = read_state
+            self.create_subscription(String, self.p["manual_state_topic"], self._on_manual_state, 1)
+        if self.p["oa_failover_guard"]:
+            from semantic_vehicle_wiring.manual_handoff import MAX_AGE_NS, read_oa_health
+
+            self._read_oa_health = read_oa_health
+            self.oa_health_max_age_ns = MAX_AGE_NS
+        if self.p["manual_oa_status_topic"]:
+            self.create_subscription(String, self.p["manual_oa_status_topic"],
+                                     self._on_manual_oa_status, 10)
         self.create_subscription(Bool, self.p["branch_active_topic"], self._on_branch, 10)
         self.create_subscription(Bool, self.p["reset_topic"], self._on_reset, 10)
         self.status_pub = self.create_publisher(String, self.p["status_topic"], 10)
@@ -233,11 +261,13 @@ class MapAssist(Node):
             self.create_subscription(String, self.p["traffic_light_topic"], self._on_light_state, 10)
             self.create_subscription(Bool, self.p["traffic_stop_flag_topic"], self._on_traffic_stop_flag, 10)
         self.create_timer(1.0 / self.p["publish_rate_hz"], self._tick)
-        # Diagnostics must remain visible before /clock arrives and while a bag
-        # is paused. Only this status timer uses steady time; control stays on
-        # the node's ROS clock and cannot run from the diagnostic callback.
+        # Keep diagnostics and an active red stop alive on a paused ROS clock.
+        # The main planning loop still uses ROS time.
         self.status_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.status_timer = self.create_timer(0.2, self._status_tick, clock=self.status_clock)
+        if self.cmd_pub is not None and self.p["enable_traffic_control"]:
+            self.red_hold_timer = self.create_timer(
+                1.0 / self.p["publish_rate_hz"], self._red_hold_tick, clock=self.status_clock)
         self._status_tick()
         self.get_logger().info(
             "Map assist: first lap learns in RAM; points use metres, x forward/y left. "
@@ -268,7 +298,8 @@ class MapAssist(Node):
         ):
             if not math.isfinite(float(self.p[name])) or self.p[name] <= 0:
                 raise ValueError(f"{name} must be finite and positive")
-        for name in ("smooth_window_m", "max_detour_gap_m", "max_closure_gap_m", "progress_tolerance_m", "resume_delay_sec", "detour_trigger_margin_m"):
+        for name in ("smooth_window_m", "max_detour_gap_m", "max_closure_gap_m", "progress_tolerance_m", "resume_delay_sec", "detour_trigger_margin_m",
+                     "traffic_stop_flag_timeout_sec"):
             if not math.isfinite(float(self.p[name])) or self.p[name] < 0:
                 raise ValueError(f"{name} must be finite and nonnegative")
         if (not math.isfinite(self.p["alignment_ambiguity_margin_m"])
@@ -281,8 +312,11 @@ class MapAssist(Node):
         if self.p["input_cmd_vel_topic"] == self.p["output_cmd_vel_topic"]:
             raise ValueError("Velocity input/output must differ; feedback is not allowed")
         if self.p["enable_traffic_control"] and self.p["traffic_stop_flag_topic"] in (
-                self.p["avoidance_flag_topic"], self.p["branch_active_topic"]):
+                self.p["avoidance_flag_topic"], self.p["branch_active_topic"], self.p["oa_ready_topic"]):
             raise ValueError("Traffic stop flag must be a separate topic from OA and branch flags")
+        if self.p["oa_ready_topic"] and self.p["oa_ready_topic"] in (
+                self.p["avoidance_flag_topic"], self.p["branch_active_topic"], self.p["reset_topic"]):
+            raise ValueError("OA readiness requires a separate topic")
         for name in ("angle_tolerance_deg", "max_correction_deg", "max_step_deg", "lap_closure_heading_deg", "match_heading_limit_deg", "detour_target_angle_deg"):
             if not math.isfinite(float(self.p[name])) or not 0 < self.p[name] < 90:
                 raise ValueError(f"{name} must be between 0 and 90 degrees")
@@ -318,7 +352,6 @@ class MapAssist(Node):
         # A completed bypass must not suppress a red event after map reset.
         self.traffic_event_consumed = False
         self.red_preview_unconfirmed = False
-        self.red_preview_green_seen = False
         self.red_last_confirmed_at = -math.inf
         self.last_red_observed_at = -math.inf
         self.detour_green_seen = False
@@ -336,7 +369,7 @@ class MapAssist(Node):
         self.visual_motion_ready = False
         self.last_cmd_time = -math.inf
         if self.p["enable_traffic_control"]:
-            if was_detouring and self.traffic_light == "green":
+            if was_detouring and self._confirmed_green():
                 self._resume_vision("map_reset_resume_vision")
             elif was_detouring or (self.traffic_light == "red" and self.stop_flag is not False):
                 self.traffic_mode = "wait"
@@ -362,8 +395,78 @@ class MapAssist(Node):
             self.odom_stamp = None
             self._publish_path()  # Clear the previous latched reference.
 
+    def _on_manual_state(self, msg: String) -> None:
+        state = self._read_handoff_state(msg.data, self.get_clock().now().nanoseconds, "manual_held")
+        if state is None:
+            return
+        held, transition = state
+        if self.manual_transition_ns is not None and transition <= self.manual_transition_ns:
+            return
+        self.manual_held, self.manual_transition_ns = held, transition
+        if transition == 0:
+            return
+
+        self._clear_light_confirmation()
+        self.traffic_light_raw = "unknown"
+        self.last_red_observed_at = -math.inf
+        self.traffic_event_consumed = False
+        self.stop_flag = None
+        self._resume_vision("manual_takeover" if held else "manual_resume_vision")
+        self.manual_signal_pending = self.p["enable_traffic_control"] and not held
+        self.manual_oa_pending = bool(self.p["manual_oa_status_topic"])
+        if self.manual_oa_pending:
+            self.avoidance_active = None
+        self.excluded_since_sample = True
+        self._publish_velocity_stop_if_needed(time.monotonic())
+
+    def _on_manual_oa_status(self, msg: String) -> None:
+        now_ns = self.get_clock().now().nanoseconds
+        if self.p["oa_failover_guard"]:
+            health = self._read_oa_health(msg.data, now_ns)
+            if health is None or (self.oa_health_stamp is not None and health[0] <= self.oa_health_stamp):
+                return
+            held = self._oa_health_hold_reason()
+            self.oa_health_stamp, self.oa_fault, active = health
+            if self.oa_fault is not None:
+                self._publish_velocity_stop_if_needed(time.monotonic())
+            elif held:
+                self.used_seq = dict(self.point_seq)
+                self.visual_motion_ready = self.detour_motion_ready = False
+                self.last_cmd_time = self.oa_ready_time = -math.inf
+            if not self.manual_held and not self.manual_transition_ns and self.avoidance_active is not active:
+                self._set_avoidance(active)
+        if self.manual_held or not self.manual_transition_ns:
+            return
+        state = self._read_handoff_state(msg.data, now_ns, "avoidance_active")
+        if state is not None and state[1] == self.manual_transition_ns:
+            if self.manual_oa_pending or self.avoidance_active is not state[0]:
+                self.manual_oa_pending = False
+                self._set_avoidance(state[0])
+
+    def _manual_hold_reason(self) -> Optional[str]:
+        if self.p["manual_state_topic"] and self.manual_transition_ns is None:
+            return "waiting_manual_state"
+        if self.manual_held:
+            return "manual_takeover"
+        if self.manual_oa_pending:
+            return "manual_waiting_fresh_obstacle_mask"
+        if self.manual_signal_pending:
+            return "manual_waiting_fresh_light_vote"
+        return None
+
     def _on_avoidance(self, msg: Bool) -> None:
-        active = bool(msg.data)
+        # Once a handoff starts, only the matching stamped OA status may
+        # select the source. A queued Bool does not identify its handoff.
+        if self.manual_held:
+            return
+        if self.p["oa_failover_guard"] and (msg.data or not self._oa_health_hold_reason()):
+            return
+        if (self.manual_transition_ns and self.p["manual_oa_status_topic"]
+                and (msg.data or not self._oa_health_hold_reason())):
+            return
+        self._set_avoidance(bool(msg.data))
+
+    def _set_avoidance(self, active: bool) -> None:
         previous = self.avoidance_active
         self.avoidance_active = active
         if active or previous is not False:
@@ -376,6 +479,8 @@ class MapAssist(Node):
             self.visual_motion_ready = False
             self.detour_motion_ready = False
             self.last_cmd_time = -math.inf
+            self.oa_ready_time = -math.inf
+            self.velocity_gate_reason = "oa_source_changed_waiting_command"
         if not active and previous is not False:
             self.resume_after = time.monotonic() + self.p["resume_delay_sec"]
             self.reason = "resume_delay"
@@ -383,9 +488,20 @@ class MapAssist(Node):
             self.reason = "avoidance_active"
         self._publish_velocity_stop_if_needed(time.monotonic())
 
+    def _on_oa_ready(self, msg: Bool) -> None:
+        self.oa_ready_time = time.monotonic() if msg.data and self.avoidance_active is True else -math.inf
+
+    def _oa_command_ready(self, now: float) -> bool:
+        return (self.avoidance_active is True
+                and (not self.p["oa_ready_topic"] or now - self.oa_ready_time <= self.p["point_timeout_sec"]))
+
     def _on_light_state(self, msg: String) -> None:
+        if self.manual_held:
+            return
         state = str(msg.data).strip().lower()
-        self.traffic_light_raw = state if state in ("red", "green") else "unknown"
+        if state not in ("red", "unknown", *NON_RED_STATES):
+            state = "unknown"
+        self.traffic_light_raw = state
         if not self.p["enable_traffic_control"]:
             return
         now = time.monotonic()
@@ -406,80 +522,111 @@ class MapAssist(Node):
             self.traffic_mode = "prepare"
             self.traffic_reason = "red_preview_unconfirmed"
             self.red_preview_unconfirmed = True
-            self.red_preview_green_seen = False
-        elif self.red_preview_unconfirmed and self.traffic_light_raw == "green":
-            self.red_preview_green_seen = True
-        self.light_filter.add(self.traffic_light_raw, now)
-        self._update_light_vote(now)
+        self._update_light_vote(now, received_frame=True)
+        if self.manual_signal_pending and self.light_filter.snapshot(now)["ready"]:
+            if self._red_recently_confirmed(now) or (state != "red" and self.traffic_light != "red"):
+                self.manual_signal_pending = False
         self._publish_velocity_stop_if_needed(now)
 
+    @property
+    def stop_flag(self):
+        timeout = self.p["traffic_stop_flag_timeout_sec"]
+        if timeout and time.monotonic() - self._stop_flag_time > timeout:
+            return None
+        return self._stop_flag
+
+    @stop_flag.setter
+    def stop_flag(self, value):
+        self._stop_flag = value
+        self._stop_flag_time = time.monotonic()
+
     def _on_traffic_stop_flag(self, msg: Bool) -> None:
+        if self.manual_held:
+            return
         self.stop_flag = bool(msg.data)
-        # After a lap is recorded, the distance flag is only a fallback stop;
-        # it never triggers a turn or re-arms a light event.
+        # The flag alone never starts or re-arms a red event.
         if self.reference is None and not self.stop_flag:
             self.traffic_event_consumed = False
         now = time.monotonic()
         self._update_light_vote(now)
         if self.stop_flag and self.reference is not None and self.traffic_mode in ("prepare", "wait"):
             # Apply the fallback without waiting for the next control timer.
-            # The same pose/route/light checks and OA priority still apply.
+            # A pending OA manoeuvre cannot mask a required red stop.
             self._update_traffic(now)
         self._publish_velocity_stop_if_needed(now)
 
-    def _update_light_vote(self, now: float) -> None:
+    def _confirmed_green(self) -> bool:
+        # A vote can change between frames as older observations expire.
+        # Release requires a green majority on the incoming green frame itself.
+        return self.green_on_last_frame and self.traffic_light == "green"
+
+    def _clear_light_confirmation(self) -> None:
+        self.light_filter.clear()
+        self.traffic_light = "unknown"
+        self.green_on_last_frame = False
+        self.green_frames_since_red = 0
+        self.red_last_confirmed_at = -math.inf
+
+    def _update_light_vote(self, now: float, *, received_frame: bool = False) -> None:
         if not self.p["enable_traffic_control"]:
             return
-        self.traffic_light = self.light_filter.evaluate(now)
-        if self.traffic_light == "red":
-            self.red_last_confirmed_at = now
+        raw = self.traffic_light_raw
+        watching_red = self.traffic_mode in ("prepare", "wait") or self.detour_next_red_pending
+        if (watching_red and math.isfinite(self.red_last_confirmed_at)
+                and (raw not in ("red", "green")
+                     or now - self.red_last_confirmed_at > self.p["traffic_vote_window_sec"])):
+            # A missing lamp also produces zero red pixels. Hold before the pixel
+            # stop point, and require a new vote before committing a red detour.
+            if self.traffic_mode != "detour" and not self.stop_committed:
+                self._auto_red_hold("red_wait_signal_lost")
+            self._clear_light_confirmation()
+        if received_frame:
+            self.traffic_light = self.light_filter.add(raw, now)
+            self.green_on_last_frame = False
+            if raw == "green":
+                self.green_frames_since_red += 1
+                if self.traffic_light == "green":
+                    # Green frames preceding the latest red belong to the previous signal state.
+                    count = self.light_filter.snapshot(now)["sample_count"]
+                    self.green_on_last_frame = 2 * self.green_frames_since_red > count
+            elif raw == "red":
+                self.green_frames_since_red = 0
+                if self.traffic_light == "red":
+                    self.red_last_confirmed_at = now
+        else:
+            self.traffic_light = self.light_filter.evaluate(now)
+        green = self._confirmed_green()
+        red = self.traffic_light == "red" and self._red_recently_confirmed(now)
         if self.traffic_mode == "detour":
-            if self.traffic_light == "green":
+            if green:
                 self.detour_green_seen = True
                 self.detour_next_red_pending = False
-            elif (self.detour_green_seen or self.detour_signal_rearmed) and self.traffic_light == "red":
+            elif (self.detour_green_seen or self.detour_signal_rearmed) and red:
                 self.detour_next_red_pending = True
-        if self.traffic_light == "green":
+        if green:
             self.traffic_event_consumed = False
-        elif self.traffic_light == "red" and self.traffic_mode == "prepare":
+        elif red and self.traffic_mode == "prepare":
             self.red_preview_unconfirmed = False
-        if self.traffic_light == "red" and self.traffic_mode == "normal" and not self.traffic_event_consumed:
+        if red and self.traffic_mode == "normal" and not self.traffic_event_consumed:
             self.traffic_mode = "prepare"
             self.traffic_reason = "red_prepare"
-        elif self.traffic_light == "green" and self.traffic_mode in ("prepare", "wait"):
-            # Do not cancel a just-received raw red using only older green
-            # votes; a green observation after that red may still cancel.
-            if not self.red_preview_unconfirmed or self.red_preview_green_seen:
-                self._resume_vision("green_resume")
-        if self.reference is not None:
+        elif self.traffic_mode in ("prepare", "wait") and green:
+            self._resume_vision("green_resume")
+        if self.reference is not None or self.traffic_mode != "prepare":
             return
-        # First lap only: the distance flag controls the red-light stop.
-        if (self.traffic_mode == "wait" and self.traffic_reason == "red_wait_flag_unavailable"
-                and self.stop_flag is not None):
-            self.traffic_mode = "prepare"
-            self.traffic_reason = "red_prepare"
-        if self.traffic_mode == "prepare" and self.stop_flag is None:
-            self.traffic_mode = "wait"
-            self.traffic_reason = "red_wait_flag_unavailable"
-            self.visual_motion_ready = False
-            if self.avoidance_active is not True:
-                self.last_cmd_time = -math.inf
-        elif self.traffic_mode == "prepare" and self.stop_flag is True:
-            self.traffic_mode = "wait"
-            self.stop_committed = True
-            self.traffic_reason = "red_wait_first_lap"
-            self.visual_motion_ready = False
-            if self.avoidance_active is not True:
-                self.last_cmd_time = -math.inf
-        # Unknown/missing detections never release an already confirmed red.
-        # A committed detour finishes even if its light subsequently turns green.
+        # On the first lap the distance flag marks the usual red stop position.
+        if self.stop_flag is None:
+            self._auto_red_hold("red_wait_flag_unavailable")
+        elif self.stop_flag is True:
+            self._auto_red_hold("red_wait_first_lap")
+        else:
+            self.traffic_reason = "red_prepare_first_lap"
 
     def _resume_vision(self, reason: str) -> None:
         self.traffic_mode = "normal"
         self.traffic_reason = reason
         self.stop_committed = False
         self.red_preview_unconfirmed = False
-        self.red_preview_green_seen = False
         self.red_last_confirmed_at = -math.inf
         self.detour_green_seen = False
         self.detour_signal_rearmed = False
@@ -502,21 +649,37 @@ class MapAssist(Node):
         self.visual_motion_ready = False
         self.used_seq = dict(self.point_seq)
         self.resume_after = time.monotonic() + self.p["resume_delay_sec"]
-        if self.avoidance_active is not True:
-            self.last_cmd_time = -math.inf
+        self.last_cmd_time = -math.inf
+        self.oa_ready_time = -math.inf
         self.guard.reset()
         self.last_correction = 0.0
 
-    def _velocity_hold_reason(self, now: float) -> Optional[str]:
-        # OA still owns the path and moving commands during its active phase.
-        # Red waits remain latched and are reconsidered when OA releases control.
-        if self.avoidance_active is True:
+    def _red_stop_required(self) -> bool:
+        return self.p["enable_traffic_control"] and self.traffic_mode == "wait"
+
+    def _oa_health_hold_reason(self) -> Optional[str]:
+        if not self.p["oa_failover_guard"]:
             return None
+        now = self.get_clock().now().nanoseconds
+        if (self.oa_health_stamp is None
+                or not 0 <= now - self.oa_health_stamp <= self.oa_health_max_age_ns):
+            return "oa_health_timeout"
+        return "oa_fault:" + self.oa_fault if self.oa_fault else None
+
+    def _velocity_hold_reason(self, now: float) -> Optional[str]:
+        manual_hold = self._manual_hold_reason()
+        if manual_hold:
+            return manual_hold
+        if self._red_stop_required():
+            return self.traffic_reason
+        oa_hold = self._oa_health_hold_reason()
+        if oa_hold:
+            return oa_hold
+        if self.avoidance_active is True:
+            return None if self._oa_command_ready(now) else "waiting_fresh_oa_triplet"
         blocked = self._output_block_reason(now)
         if blocked:
             return blocked
-        if self.p["enable_traffic_control"] and self.traffic_mode == "wait":
-            return self.traffic_reason
         if self.traffic_mode == "detour":
             if not self.detour_motion_ready or now - self.odom_time > self.p["odom_timeout_sec"]:
                 return "route_waiting_valid_odom_and_points"
@@ -532,16 +695,17 @@ class MapAssist(Node):
         if not all(math.isfinite(value) for value in values):
             self.last_cmd_time = -math.inf
             self.velocity_gate_reason = "invalid_controller_command"
-            # Reject invalid inputs, but do not insert commands while OA owns
-            # the manoeuvre. OA/downstream must enforce their own watchdog.
-            if self.avoidance_active is not True:
+            if (self._manual_hold_reason() or self._red_stop_required()
+                    or self._oa_health_hold_reason() or self.avoidance_active is not True):
                 self.cmd_pub.publish(Twist())
             return
         held = self._velocity_hold_reason(now)
         if held:
             self.last_cmd_time = -math.inf
             self.velocity_gate_reason = held
-            self.cmd_pub.publish(Twist())
+            if (self._manual_hold_reason() or self._red_stop_required()
+                    or self._oa_health_hold_reason() or self.avoidance_active is not True):
+                self.cmd_pub.publish(Twist())
             return
         self.last_cmd_time = now
         self.velocity_gate_reason = "forwarding_controller"
@@ -550,9 +714,9 @@ class MapAssist(Node):
     def _publish_velocity_stop_if_needed(self, now: float) -> None:
         if not self.p["enable_velocity_gate"] or self.cmd_pub is None:
             return
-        # Do not inject a timeout stop over OA while it owns the manoeuvre.
-        # Fresh OA-derived controller commands still pass through the gate.
-        if self.avoidance_active is True:
+        # Outside a red stop, the downstream motor gate handles OA timeout.
+        if self.avoidance_active is True and not (
+                self._manual_hold_reason() or self._red_stop_required() or self._oa_health_hold_reason()):
             return
         held = self._velocity_hold_reason(now)
         if held or now - self.last_cmd_time > self.p["cmd_vel_timeout_sec"]:
@@ -561,6 +725,10 @@ class MapAssist(Node):
                 self.last_cmd_time = -math.inf
             self.cmd_pub.publish(Twist())
         # Moving commands are only forwarded on receipt; never replay a cache.
+
+    def _red_hold_tick(self) -> None:
+        if self._red_stop_required():
+            self._publish_velocity_stop_if_needed(time.monotonic())
 
     def _prepare_mapped_topology(self) -> None:
         """Attach the official graph to the already fused odometry-frame nodes.
@@ -719,14 +887,13 @@ class MapAssist(Node):
         self.auto_trigger_reason = "radius_has_margin"
         return False
 
-    def _auto_red_hold(self, reason: str, latch: bool = True) -> None:
+    def _auto_red_hold(self, reason: str) -> None:
         self.traffic_mode = "wait"
         self.traffic_reason = reason
-        self.auto_stop_latched = self.auto_stop_latched or latch
-        self.stop_committed = self.auto_stop_latched
+        self.auto_stop_latched = True
+        self.stop_committed = True
         self.visual_motion_ready = False
-        if self.avoidance_active is not True:
-            self.last_cmd_time = -math.inf
+        self.last_cmd_time = -math.inf
 
     def _clear_auto_measurements(self, reason: str) -> None:
         self.auto_trigger_reason = reason
@@ -740,7 +907,7 @@ class MapAssist(Node):
             return
         if self.stop_flag is None:
             # Without a distance state the requested last stop cannot be located.
-            self._auto_red_hold("red_wait_flag_unavailable", latch=False)
+            self._auto_red_hold("red_wait_flag_unavailable")
         elif self.stop_flag or self.auto_stop_latched:
             self._auto_red_hold(wait_reason)
         else:
@@ -760,25 +927,18 @@ class MapAssist(Node):
                 and now - self.red_last_confirmed_at <= self.p["traffic_vote_window_sec"])
 
     def _update_traffic(self, now: float) -> None:
-        if not self.p["enable_traffic_control"] or self.traffic_mode not in ("prepare", "wait"):
+        if (not self.p["enable_traffic_control"] or self.reference is None
+                or self.traffic_mode not in ("prepare", "wait")):
             return
-        if self.reference is None:
-            # During the learning lap only, preserve the existing distance stop.
-            if self.stop_flag is None:
-                self.traffic_mode = "wait"
-                self.traffic_reason = "red_wait_flag_unavailable"
-                return
-            if self.stop_committed:
-                self.traffic_mode = "wait"
-                self.traffic_reason = "red_wait_first_lap"
-            else:
-                self.traffic_mode = "prepare"
-                self.traffic_reason = "red_prepare_first_lap"
+        # Only the temporary loss-of-color hold may progress to a verified red
+        # detour. A committed stop for missing range or route waits for green.
+        if self.stop_committed and self.traffic_reason != "red_wait_signal_lost":
+            return
+        if self.traffic_mode == "wait" and not self._red_recently_confirmed(now):
             return
         if self._output_block_reason(now) or self.branch_active:
             self.smooth_plan_reason = "waiting_for_oa_or_branch_release"
-            if self.stop_committed:
-                self.traffic_reason = "red_wait_maneuver_release"
+            self._auto_unavailable("red_prepare_maneuver_release", "red_wait_maneuver_release")
             return
         if not self.fusion_status.get("available") or self.mapped_topology is None:
             self.smooth_plan_reason = "waiting_for_map_fusion"
@@ -803,6 +963,11 @@ class MapAssist(Node):
                                    "red_wait_spline_" + self.smooth_plan_reason)
             return
         due = self._auto_turn_due()
+        if not due and self.stop_flag is True:
+            # A valid detour at the stop position takes priority over the
+            # straight-line red fallback after successful map matching.
+            due = True
+            self.auto_trigger_reason = "stop_point_with_feasible_detour"
         if self.red_preview_unconfirmed:
             self.traffic_reason = "red_preview_spline_ready"
             return
@@ -813,9 +978,7 @@ class MapAssist(Node):
                 self.traffic_reason = "red_prepare_spline_ready"
             return
         if not due:
-            if self.stop_flag is True or self.auto_stop_latched:
-                # The stop point arrived before a turn was committed. Do not
-                # drive through the red while waiting for a later radius limit.
+            if self.auto_stop_latched:
                 self._auto_red_hold("red_wait_stop_point_before_turn")
             else:
                 self.traffic_mode = "prepare"
@@ -833,6 +996,8 @@ class MapAssist(Node):
                                    "red_wait_spline_" + initial.reason)
             return
         self.detour_tracker = tracker
+        self.auto_stop_latched = False
+        self.stop_committed = False
         self.traffic_mode = "detour"
         self.detour_green_seen = False
         self.detour_signal_rearmed = False
@@ -883,16 +1048,23 @@ class MapAssist(Node):
             self.pending_distance = 0.0
             self.matched = False
             new_red_waiting = self.detour_next_red_pending
-            light_at_exit = self.traffic_light
+            green_at_exit = self._confirmed_green()
+            red_at_exit = self._red_recently_confirmed(now)
+            red_confirmed_at = self.red_last_confirmed_at
             self._resume_vision("detour_complete_resume_vision")
             # No second-lap distance flag is used to distinguish lights. A
             # green or long absence followed by red can re-arm a new event.
-            if new_red_waiting and light_at_exit != "green":
-                self.traffic_mode = "prepare"
-                self.traffic_reason = "red_prepare_next_event"
+            if new_red_waiting and not green_at_exit:
                 self.traffic_event_consumed = False
+                if red_at_exit:
+                    self.red_last_confirmed_at = red_confirmed_at
+                    self.traffic_mode = "prepare"
+                    self.traffic_reason = "red_prepare_next_event"
+                else:
+                    self._auto_red_hold("red_wait_signal_lost")
+                    self._clear_light_confirmation()
             else:
-                self.traffic_event_consumed = light_at_exit != "green"
+                self.traffic_event_consumed = not green_at_exit
             return
         if result.available:
             for label, (x, y) in zip("abc", result.points):
@@ -920,6 +1092,9 @@ class MapAssist(Node):
         return callback
 
     def _output_block_reason(self, now: float) -> Optional[str]:
+        manual_hold = self._manual_hold_reason()
+        if manual_hold:
+            return manual_hold
         if self.avoidance_active is None:
             return "avoidance_state_unknown"
         if self.avoidance_active is True:
@@ -1013,7 +1188,7 @@ class MapAssist(Node):
         self.odom_frame, self.child_frame = frame, msg.child_frame_id
         # A red wait holds velocity but valid visual/odom samples remain usable.
         # Otherwise the next lap cannot approach across its own red-stop segment.
-        excluded = (self.avoidance_active is not False or self.branch_active
+        excluded = (self._manual_hold_reason() is not None or self.avoidance_active is not False or self.branch_active
                     or (self.p["enable_traffic_control"] and self.traffic_mode == "detour")
                     or not self._recording_points_valid(now))
         self.excluded_since_sample |= excluded
@@ -1096,6 +1271,10 @@ class MapAssist(Node):
             self.get_logger().warn(str(exc))
             return
         self.reference = reference
+        # A first-lap stop may still be latched when the map closes.
+        self.auto_stop_latched = self.stop_committed
+        if self.traffic_reason == "red_wait_signal_lost":
+            self.traffic_reason = "red_wait_first_lap_signal_lost"
         self.fusion_status = {"available": False, "mode": "odom_only", "reason": "alignment_pending"}
         self.alignment = {"diagnostic_only": True, "superseded_by": "map_fusion"}
         self.recorded_distance += math.hypot(current[0] - self.samples[-1].x, current[1] - self.samples[-1].y)
@@ -1184,20 +1363,22 @@ class MapAssist(Node):
 
     def _tick(self) -> None:
         now = time.monotonic()
+        was_holding_red = self._red_stop_required()
         self._poll_fusion(now)
         self._update_light_vote(now)
         self._update_traffic(now)
+        if self._red_stop_required():
+            self.guard.reset()
+            self.last_correction = 0.0
+            self.reason = self.traffic_reason
+            if not was_holding_red:
+                self._publish_velocity_stop_if_needed(now)
+            return
         blocked = self._output_block_reason(now)
         if blocked:
             self.guard.reset()
             self.last_correction = 0.0
             self.reason = blocked
-            self._publish_housekeeping(now)
-            return
-        if self.p["enable_traffic_control"] and self.traffic_mode == "wait":
-            self.reason = self.traffic_reason
-            self.guard.reset()
-            self.last_correction = 0.0
             self._publish_housekeeping(now)
             return
         if self.traffic_mode == "detour":
@@ -1349,6 +1530,7 @@ class MapAssist(Node):
             "correction_deg": math.degrees(self.last_correction),
             "violation_frames": self.guard.violation_count,
             "avoidance_active": self.avoidance_active, "branch_active": self.branch_active,
+            "oa_command_ready": self._oa_command_ready(now),
             "path_output_allowed": self._output_block_reason(now) is None and self.traffic_mode != "wait",
             "enable_correction": self.p["enable_correction"],
             "official_route_node_ids": self.official.node_ids,
@@ -1371,6 +1553,7 @@ class MapAssist(Node):
             "auto_red_signal_valid": self._red_recently_confirmed(now),
             "traffic_mode": self.traffic_mode,
             "traffic_reason": self.traffic_reason,
+            "red_stop_required": self._red_stop_required(),
             "traffic_planner_version": "ubs_auto_turn_v1",
             "traffic_stop_flag": self.stop_flag,
             "traffic_stop_flag_role": "first_lap_stop" if self.reference is None else "red_fallback_only",
@@ -1398,6 +1581,9 @@ class MapAssist(Node):
                                              else self.detour_entry_progress - self.progress),
             "velocity_gate_reason": self.velocity_gate_reason if self.p["enable_velocity_gate"] else "disabled",
         }
+        if self.p["manual_state_topic"]:
+            payload["manual_transition_ns"] = self.manual_transition_ns
+            payload["manual_held"] = self.manual_held
         self.status_pub.publish(String(data=json.dumps(payload, ensure_ascii=False, allow_nan=False)))
 
     def close_fusion_worker(self) -> None:

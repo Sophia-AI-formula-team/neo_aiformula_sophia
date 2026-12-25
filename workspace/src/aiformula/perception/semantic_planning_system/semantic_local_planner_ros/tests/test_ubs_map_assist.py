@@ -127,23 +127,31 @@ class StopFlagAndUbsTests(unittest.TestCase):
         self.assertTrue(self.node.detour_path_pub.messages[-1].poses)
         self.node._on_traffic_stop_flag(fixtures.DataMessage(True))
         self.node._tick()
-        self.assertEqual(self.node.traffic_mode, 'wait')
-        self.assertEqual(self.node.traffic_reason, 'red_wait_stop_point_before_turn')
-        self.node.p['detour_trigger_margin_m'] = 100.0
+        self.assertEqual(self.node.traffic_mode, 'detour', self.node.traffic_reason)
+        self.assertEqual(self.node.auto_trigger_reason, 'stop_point_with_feasible_detour')
+        self.assertFalse(self.node.stop_committed)
+        self.assertTrue(self.node.detour_motion_ready)
+        self.h.confirm_light('red', stop_flag=True)
         self.node._tick()
         self.assertEqual(self.node.traffic_mode, 'detour', self.node.traffic_reason)
-        self.assertTrue(self.node.detour_motion_ready)
         for label in 'abc':
             point = self.node.point_pubs[label].messages[-1]
             self.assertGreater(point.x, 0.0)
             self.assertLess(abs(math.degrees(math.atan2(point.y, point.x))), 65.0)
+
+    def test_expired_pixel_flag_is_unknown_and_cannot_reopen_red_hold(self):
+        self.node.p['traffic_stop_flag_timeout_sec'] = .5
+        self.h.confirm_light('red', stop_flag=True)
+        self.assertIsNone(self.node.stop_flag)
+        self.assertEqual(self.node.traffic_mode, 'wait')
+        self.h.assert_stopped()
 
     def test_no_distance_topic_and_infeasible_radius_hold_safely(self):
         self.h.confirm_light('red')
         self.assertEqual(self.node.traffic_reason, 'red_wait_flag_unavailable')
         self.h.assert_stopped()
         self.node._on_traffic_stop_flag(fixtures.DataMessage(False))
-        self.assertEqual(self.node.traffic_mode, 'prepare')
+        self.assertEqual(self.node.traffic_mode, 'wait')
         self.h.confirm_light('green')
         self.set_fused_map()
         self.node.p['detour_min_turn_radius_m'] = 100.0
@@ -163,7 +171,7 @@ class StopFlagAndUbsTests(unittest.TestCase):
         self.node._tick()
         self.assertTrue(self.node.stop_committed)
         self.assertEqual(self.node.traffic_mode, 'wait')
-        self.assertEqual(self.node.traffic_reason, 'red_wait_first_lap')
+        self.assertEqual(self.node.traffic_reason, 'red_wait_flag_unavailable')
 
     def test_oa_owns_points_and_commands_while_detouring(self):
         self.start_detour()
@@ -232,7 +240,7 @@ class StopFlagAndUbsTests(unittest.TestCase):
         self.h.emit_detour_completion()
         self.assertEqual(self.node.traffic_mode, 'normal')
 
-    def test_distance_event_during_oa_is_deferred_until_oa_releases(self):
+    def test_distance_event_during_oa_holds_until_green(self):
         self.set_fused_map()
         self.red_far()
         self.node.p['detour_trigger_margin_m'] = 100.0
@@ -242,15 +250,17 @@ class StopFlagAndUbsTests(unittest.TestCase):
         self.node._on_traffic_stop_flag(fixtures.DataMessage(True))
         self.node._tick()
         self.assertEqual(self.h.output_count(), points)
-        self.assertEqual(len(self.node.cmd_pub.messages), commands)
+        self.assertGreater(len(self.node.cmd_pub.messages), commands)
         moving = self.h.command(0.4, -0.2)
         self.node._on_controller_cmd(moving)
-        self.assertEqual(self.h.twist_values(self.node.cmd_pub.messages[-1]), self.h.twist_values(moving))
+        self.h.assert_stopped()
         self.node._on_avoidance(fixtures.DataMessage(False))
         self.h.advance(0.25)
         self.h.odom(*self.node.odom)
         self.node._tick()
-        self.assertEqual(self.node.traffic_mode, 'detour', self.node.traffic_reason)
+        self.assertEqual(self.node.traffic_mode, 'wait', self.node.traffic_reason)
+        self.h.confirm_light('green')
+        self.assertEqual(self.node.traffic_mode, 'normal')
 
     def test_full_ideal_pose_replay_returns_to_main_line_and_visual_control(self):
         self.start_detour()
