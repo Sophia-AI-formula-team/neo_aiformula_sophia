@@ -63,6 +63,7 @@ def _launch_nodes(context):
         "enable_correction": _boolean_argument(context, "enable_correction"),
         "avoidance_initially_idle": _boolean_argument(context, "avoidance_initially_idle"),
         "enable_traffic_control": True,
+        "traffic_policy": "first_lap_wait_then_detour",
         "enable_velocity_gate": True,
         "input_cmd_vel_topic": "/map_assist/controller_cmd_vel",
         "output_cmd_vel_topic": "/aiformula_control/game_pad/cmd_vel",

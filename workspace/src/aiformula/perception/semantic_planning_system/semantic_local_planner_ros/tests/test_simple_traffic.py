@@ -20,6 +20,8 @@ class SimpleTrafficTests(unittest.TestCase):
         self.assertEqual(node.p['traffic_policy'], 'stop_wait')
         self.assertFalse(node.p['enable_signal_approach'])
         self.assertIn(node.p['signal_observation_topic'], node.subscriptions)
+        self.assertNotIn(node.p['traffic_light_topic'], node.subscriptions)
+        self.assertNotIn(node.p['traffic_stop_flag_topic'], node.subscriptions)
 
     def test_null_range_red_stops_and_null_range_green_releases(self):
         t = self.t

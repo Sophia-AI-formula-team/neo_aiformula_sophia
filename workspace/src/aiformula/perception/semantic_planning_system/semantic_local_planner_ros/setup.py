@@ -27,6 +27,7 @@ setup(
             "planned_lane_points_adapter_node = semantic_local_planner_ros.planned_lane_points_adapter_node:main",
             "lane_points_mux_node = semantic_local_planner_ros.lane_points_mux_node:main",
             "map_assist = semantic_local_planner_ros.map_assist:main",
+            "race_map = semantic_local_planner_ros.race_map:main",
         ],
     },
 )
