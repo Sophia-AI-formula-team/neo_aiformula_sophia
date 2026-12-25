@@ -4,6 +4,8 @@ import numpy as np
 
 from optimization_oa.planner import PlanResult
 
+from .crossing_reachability import LYA_EXCESS_CURVATURE_WEIGHT
+
 from .line_trend import build_line_trend, curvature_gain, forward_course
 
 
@@ -426,12 +428,49 @@ def _straight_horizon(x, reference_x, trend, limit, minimum):
     return last
 
 
+def heading_preference_cost(ground_x, offsets, slopes, heading):
+    """Compare directed travel to a reference in the current vehicle frame."""
+    last = ground_x >= ground_x[-1]-1.4
+    error = np.arctan(slopes)-heading
+    early = (ground_x >= ground_x[0]+1.) & (ground_x <= min(ground_x[0]+4., ground_x[-1]))
+    facing = np.mean(np.cos(error[..., last]), axis=-1)
+    if early.any():
+        facing = .65*facing + .35*np.mean(np.cos(error[..., early]), axis=-1)
+    forward = ground_x[-1]-ground_x[0]
+    lateral = offsets[..., -1]-offsets[..., 0]
+    progress = (forward*np.cos(heading)+lateral*np.sin(heading))/np.hypot(forward, lateral)
+    return .70*(1.-facing)+.30*(1.-progress)
+
+
+def lane_heading_cost(x, offsets, slopes, curves):
+    """Use nearby, similarly oriented lane dividers as a soft reference."""
+    shape = np.asarray(offsets).shape
+    total = np.zeros(shape)
+    support = np.zeros(shape)
+    yaw = np.arctan(slopes)
+    for xs, ys in curves:
+        marking = np.interp(x, xs, ys)
+        direction = np.interp(x, xs, np.arctan(np.gradient(ys, xs)))
+        error = yaw-direction
+        distance = np.abs(offsets-marking)
+        present = (x >= xs[0]+.20) & (x <= xs[-1]-.20)
+        # A lane across an intersection is irrelevant until the candidate is
+        # near and generally follows its tangent. It cannot pull a turn back.
+        weight = (present * np.clip(1.-distance/2.25, 0., 1.) *
+                  np.clip((np.cos(error)-.48)/.28, 0., 1.))
+        total += weight*np.sin(error)**2
+        support += weight
+    return np.mean(total/np.maximum(1., support), axis=-1)
+
+
 def search_band(camera, allowed, config, solid=None, solid_weight=0., preferred=None,
                 line_curves=(), line_gap_m=.25, curvature_rate_weight=0., previous=None,
                 switch_cost=0., reuse_before_search=False, direction_weight=0., max_strip_checks=0,
                 trend_weight=0., detour=None, line_curvature_weight=0., line_curve_weights=None,
                 straight_lookahead_m=0., obstacle_ahead=False, hold_straight=False,
-                steering_curves=None, forward_tangent=None):
+                steering_curves=None, forward_tangent=None, terminal_target=None,
+                heading_reference_rad=None, heading_weight=0., lane_heading_curves=(), lane_heading_weight=0.,
+                lya_preferred_curvature=None):
     """Check the complete raster strip on the native mask before returning a path."""
     result = PlanResult("no_feasible_band", allowed=allowed, obstacles=~allowed,
                         band=np.zeros(allowed.shape, np.uint8))
@@ -499,6 +538,20 @@ def search_band(camera, allowed, config, solid=None, solid_weight=0., preferred=
         if seed is None and prior is None:
             return False
         offsets = _shape_candidates(x[:n+1], seed, ground_x) if seed is not None else prior[None, :]
+        if terminal_target is not None:
+            goal_x, goal_y = terminal_target
+            length_x = ground_x[-1]-ground_x[0]
+            progress = np.clip(length_x/max(goal_x-ground_x[0], .25), 0., 1.)
+            goal_y *= progress
+            if seed is not None:
+                # Smooth alternatives with zero initial heading. The endpoint
+                # comes from the mouth measured in this frame.
+                t = (ground_x-ground_x[0])/length_x
+                terminal = goal_y*np.array([.65, .82, 1.])[None, :, None]
+                slope_x = terminal*np.array([1., 1.5, 2.])[None, None, :]
+                t = t[:, None, None]
+                curves = terminal*(3*t**2-2*t**3) + slope_x*(t**3-t**2)
+                offsets = np.vstack((offsets, curves.reshape(len(ground_x), -1).T))
         trend_start = trend_end = len(offsets)
         target_y = target_heading = confidence = None
         if trend is not None:
@@ -572,6 +625,23 @@ def search_band(camera, allowed, config, solid=None, solid_weight=0., preferred=
             heading_error = np.arctan(slopes[:, lead])-np.arctan(course_slope[lead])
             branch_cost = np.mean(2.4*lateral_error**2 + heading_error**2, axis=1)
             scores += branch_cost
+        if terminal_target is not None:
+            scores += 3.*(offsets[:, -1]-goal_y)**2
+        heading_cost = np.zeros(len(offsets))
+        if heading_reference_rad is not None and heading_weight:
+            heading_cost = heading_weight*heading_preference_cost(ground_x, offsets, slopes, heading_reference_rad)
+            scores += heading_cost
+        lane_heading = np.zeros(len(offsets))
+        if lane_heading_curves and lane_heading_weight:
+            lane_heading = lane_heading_weight*lane_heading_cost(ground_x, offsets, slopes, lane_heading_curves)
+            scores += lane_heading
+        turn_effort = np.zeros(len(offsets))
+        if lya_preferred_curvature is not None:
+            excess = np.maximum(0., np.abs(curvature)-lya_preferred_curvature)**2
+            segment_lengths = np.hypot(np.diff(ground_x), np.diff(offsets, axis=1))
+            turn_effort = LYA_EXCESS_CURVATURE_WEIGHT*np.sum(
+                .5*(excess[:, :-1]+excess[:, 1:])*segment_lengths, axis=1)
+            scores += turn_effort
         prior_checked = None
         shift = np.zeros(len(offsets))
         changed = np.zeros(len(offsets), dtype=bool)
@@ -688,7 +758,9 @@ def search_band(camera, allowed, config, solid=None, solid_weight=0., preferred=
                                                        if confidence is not None else 0.),
                               solid_overlap_px=contact_px, solid_contact_m=contact_m,
                               solid_cost=float(solid_weight*contact_m),
-                              score=float(best_score), band_pixels=int(np.count_nonzero(result.band)))
+                              score=float(best_score), heading_preference_cost=float(heading_cost[k]),
+                              lane_heading_cost=float(lane_heading[k]), turn_effort_cost=float(turn_effort[k]),
+                              band_pixels=int(np.count_nonzero(result.band)))
         return True
 
     first = max(1, int(np.searchsorted(x, config.min_lookahead_m)))

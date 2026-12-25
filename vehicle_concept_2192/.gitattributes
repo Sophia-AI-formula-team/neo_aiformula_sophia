@@ -1,0 +1,15 @@
+* -text
+*.png binary
+*.jpg binary
+*.zip binary
+
+# The four upstream files below preserve the original neo bytes for comparison.
+audit/neo/launchers/config/gamepad/dualshock4.yaml whitespace=-blank-at-eol
+src/concept_field/config/dualshock4.yaml whitespace=-blank-at-eol
+src/concept_field/concept_field/neo/lya_0221.py whitespace=-blank-at-eol,-blank-at-eof
+src/concept_field/concept_field/neo/withoutkalman_0312.py whitespace=cr-at-eol,-blank-at-eol
+
+*.pth binary
+
+# Preserve byte-exact trained JSONs, including original CRLF.
+src/concept_field/concept_field/*.json whitespace=cr-at-eol

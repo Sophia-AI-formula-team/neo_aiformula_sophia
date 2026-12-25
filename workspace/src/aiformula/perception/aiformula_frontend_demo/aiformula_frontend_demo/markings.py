@@ -172,6 +172,88 @@ def marking_tracks(paint, drive, obstacle, valid, pixels, stations, lateral):
     return results
 
 
+def green_boundary_tracks(white, asphalt, green, stations, lateral):
+    """Trace narrow white with paved support on one flank and green on the other."""
+    dx, dy = float(stations[1]-stations[0]), float(lateral[1]-lateral[0])
+    reach = round(.35/dy)
+    hints = np.zeros_like(white)
+    for i, row in enumerate(white):
+        for start, end in spans(row):
+            if start < reach or end+reach > len(lateral) or (end-start)*dy > .28:
+                continue
+            left, right = np.s_[start-reach:start], np.s_[end:end+reach]
+            green_left = np.count_nonzero(green[i, left]) >= 2
+            green_right = np.count_nonzero(green[i, right]) >= 2
+            if ((green_left and not green_right and asphalt[i, right].sum() >= 2) or
+                    (green_right and not green_left and asphalt[i, left].sum() >= 2)):
+                hints[i, start:end] = True
+
+    tracks = []
+    for votes in link_tracks(hints, asphalt, lateral, dx):
+        rows, side = np.asarray(votes).T
+        rows = rows.astype(int)
+        if len(rows) < 6 or (rows[-1]-rows[0])*dx < 1.25:
+            continue
+        if len(rows) < .80*(rows[-1]-rows[0]+1) or np.any(np.diff(rows)*dx > .50):
+            continue
+        fit = np.polyfit(stations[rows], side, 2)
+        center = np.polyval(fit, stations[rows])
+        if np.quantile(np.abs(center-side), .8) > .10 or np.ptp(center) > .85*np.ptp(stations[rows]):
+            continue
+        dense = np.arange(rows[0], rows[-1]+1)
+        tracks.append(Marking("solid", dense, np.polyval(fit, stations[dense]), np.isin(dense, rows),
+                              1 if center[0] >= 0 else -1))
+    return tracks
+
+
+def same_visible_stripe(first, second):
+    _, a, b = np.intersect1d(first.rows, second.rows, assume_unique=True, return_indices=True)
+    observed = first.present[a] & second.present[b]
+    return (np.count_nonzero(observed) >= 4 and
+            np.median(np.abs(first.lateral[a[observed]]-second.lateral[b[observed]])) <= .14)
+
+
+def narrow_white_evidence(track, stations, camera, white_paint, asphalt, excluded):
+    """Measure the physical width of currently visible white paint."""
+    if track.kind not in ("solid", "dashed"):
+        return None
+    select = np.flatnonzero(track.present)
+    if len(select) < 5:
+        return None
+    x = stations[track.rows]
+    y = track.lateral
+    heading = np.arctan(np.gradient(y, x))[select]
+    normal = np.column_stack((-np.sin(heading), np.cos(heading)))
+    center = np.column_stack((x, y))[select]
+    step = .025
+    offsets = step*np.arange(-14, 15)
+    uv, depth = camera.ground_to_image(center[:, None, :]+offsets[None, :, None]*normal[:, None, :])
+    finite = np.isfinite(uv).all(axis=-1) & (depth > .05)
+    u, v = np.moveaxis(np.rint(np.where(finite[..., None], uv, -1)).astype(int), -1, 0)
+    visible = (finite & (u >= 0) & (u < camera.width) &
+               (v >= camera.height*camera.roi_top_ratio) & (v < camera.height))
+    usable = visible.all(axis=1)
+    cols, rows = u[usable], v[usable]
+    widths, inspected = [], 0
+    for paint, road, veto in zip(white_paint[rows, cols], asphalt[rows, cols], excluded[rows, cols]):
+        middle = len(offsets)//2
+        if veto[middle-3:middle+4].any():
+            continue
+        inspected += 1
+        near = [(start, stop) for start, stop in spans(paint) if start <= middle+2 and stop > middle-2]
+        if len(near) != 1:
+            continue
+        start, stop = near[0]
+        width = (stop-start)*step
+        if (.055 <= width <= .24 and start >= 3 and stop+3 <= len(paint) and
+                np.count_nonzero(road[start-3:start]) >= 2 and np.count_nonzero(road[stop:stop+3]) >= 2):
+            widths.append(width)
+    if len(widths) < 5 or len(widths) < .65*inspected:
+        return None
+    return dict(width_m=round(float(np.median(widths)), 3),
+                narrow_white_samples=len(widths))
+
+
 def extend_visible_white_tracks(tracks, valid, drive, obstacles, pixels, stations, lateral):
     """Grow a longitudinal observation only through consecutive visible paint."""
     light = cv2.cvtColor(pixels, cv2.COLOR_BGR2GRAY).astype(np.int16)

@@ -1,0 +1,143 @@
+{
+  "recorded_topics": {
+    "/concept/decision": 665,
+    "/concept/gate/status": 648,
+    "/aiformula_control/joy_node/joy_l2_throttle": 0,
+    "/aiformula_sensing/vectornav/imu": 991,
+    "/aiformula_sensing/vehicle_info": 991,
+    "/concept/vehicle_state": 1296,
+    "/concept/auto_cmd": 665,
+    "/concept/internal/motor_cmd": 3239,
+    "/concept/gate/estop": 0,
+    "/concept/internal/motor_can": 6455,
+    "/concept/perception/overlay/compressed": 900
+  },
+  "messages": 15850,
+  "db_bytes": 101552128,
+  "recorder_vm_hwm_kib": 50688,
+  "camera_input_frames": 900,
+  "jpeg_images": 900,
+  "jpeg_dimensions": [
+    640,
+    360
+  ],
+  "jpeg_payload_bytes": {
+    "min": 13180,
+    "mean": 15544,
+    "max": 19772,
+    "total": 13989318
+  },
+  "missing_vs_observer": {
+    "perception": 0,
+    "decision": 0,
+    "twist": 0
+  },
+  "only_in_bag": {
+    "perception": 0,
+    "decision": 0,
+    "twist": 0
+  },
+  "replay_messages": 900,
+  "replay_missing": 0,
+  "replay_extra": 0,
+  "timing": {
+    "camera_hz": 15,
+    "decision_hz": 15,
+    "seconds": 60,
+    "planned_frames": 900,
+    "sent_frames": 900,
+    "unique_archived_images": 300,
+    "archive_hz": 5,
+    "feedback": "bench",
+    "publish_lag_ms": {
+      "p50": 0.378,
+      "p95": 0.449,
+      "p99": 0.479,
+      "max": 0.612
+    },
+    "perception_frames": 900,
+    "decision_frames": 665,
+    "expected_slots": 900,
+    "distinct_output_slots": 665,
+    "raw_matching_twists": 665,
+    "twists_with_matching_ok_decision": 665,
+    "zero_linear_outputs": 146,
+    "nonzero_linear_outputs": 519,
+    "zero_twists": 94,
+    "nonzero_twists": 571,
+    "yaw_only_twists": 52,
+    "forward_twists": 519,
+    "reverse_twists": 0,
+    "on_slot_deadline": 0,
+    "late_slots": 665,
+    "within_200ms_capture": 620,
+    "missing_slots": 235,
+    "latency_ms": {
+      "p50": 158.3,
+      "p95": 202.407,
+      "p99": 223.538,
+      "max": 252.297
+    },
+    "output_interval_ms": {
+      "p50": 87.481,
+      "p95": 121.169,
+      "p99": 141.682,
+      "max": 163.153
+    },
+    "consecutive_intervals_over_200ms": 0,
+    "longest_gap_including_run_edges_ms": 163.153,
+    "pauses_over_200ms": 0,
+    "status_reason": {
+      "ok / feasible": 533,
+      "ok / executing_prior_contingency": 20,
+      "ok / no_feasible_trajectory": 112
+    },
+    "first_output_ms": 90.153,
+    "policy_processing_ms": {
+      "p50": 82.942,
+      "p95": 116.126,
+      "p99": 136.412,
+      "max": 157.618
+    },
+    "cold_first_5s": {
+      "expected": 75,
+      "received": 72,
+      "on_deadline": 0,
+      "within_200ms": 72,
+      "latency_ms": {
+        "p50": 118.495,
+        "p95": 153.293,
+        "p99": 164.62,
+        "max": 170.012
+      }
+    },
+    "following_slots": {
+      "expected": 825,
+      "received": 593,
+      "on_deadline": 0,
+      "within_200ms": 548,
+      "latency_ms": {
+        "p50": 163.715,
+        "p95": 203.849,
+        "p99": 223.605,
+        "max": 252.297
+      }
+    },
+    "output_source_phase_counts": {
+      "0": 665
+    },
+    "distinct_receive_slots": 660,
+    "receive_slots_with_capture_age_at_most_200ms": 615,
+    "duplicate_output_stamps": 0,
+    "min_twists_in_sliding_1s": 8,
+    "missing_slot_evidence": {
+      "no_decision_observed": 235
+    },
+    "capture_plan_to_receive_ms": {
+      "p50": 158.685,
+      "p95": 202.776,
+      "p99": 223.903,
+      "max": 252.692
+    }
+  }
+}
