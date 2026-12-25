@@ -33,6 +33,7 @@ def _map_assist_node(context):
     overrides = {
         "use_sim_time": False,
         "enable_traffic_control": True,
+        "traffic_policy": "first_lap_wait_then_detour",
         "enable_velocity_gate": True,
         "avoidance_initially_idle": LaunchConfiguration("oa_initially_idle").perform(context) == "true",
         "odom_topic": "/aiformula_sensing/gyro_odometry_publisher/odom",

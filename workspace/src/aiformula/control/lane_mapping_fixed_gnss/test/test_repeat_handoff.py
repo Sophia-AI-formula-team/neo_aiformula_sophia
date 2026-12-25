@@ -7,6 +7,7 @@ build/load with an explicitly owned analytic frozen-map fixture.
 
 from contextlib import nullcontext
 from dataclasses import replace
+import gc
 import json
 import math
 from pathlib import Path
@@ -71,6 +72,9 @@ def taught():
     consensus; the next twelve accumulate a .6 m committed correction in .05 m
     steps, below the unchanged per-frame tracking gate.
     """
+    # 不把之前测试累积的循环引用清理工作带入本次连续的 17 帧。
+    # 帧内仍使用真实时钟，保持自动 GC、匹配预算和所有拒绝条件。
+    gc.collect()
     engine = TeachMapEngine()
     points = scan()
     sensitivity = np.full(len(points), .05)

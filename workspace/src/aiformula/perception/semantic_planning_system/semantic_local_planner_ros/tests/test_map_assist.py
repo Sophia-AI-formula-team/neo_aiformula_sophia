@@ -81,6 +81,7 @@ class MapAssistTests(unittest.TestCase):
         official = self.package / "config" / "aiformula_topomap.osm"
         self.assertTrue(official.is_file(), "The package must include the supplied official map fixture")
         overrides = {
+            "traffic_policy": "first_lap_wait_then_detour",
             "topomap_path": str(official),
             "min_lap_distance_m": 10.0,
             "lap_closure_radius_m": 0.1,
@@ -169,6 +170,21 @@ class MapAssistTests(unittest.TestCase):
         spec.loader.exec_module(self.module)
         self.module.time = types.SimpleNamespace(monotonic=lambda: self.now)
         self.node = self.module.MapAssist()
+
+    def test_race_profile_uses_its_own_name_and_input(self):
+        import yaml
+        path = self.package / "config" / "race_map.yaml"
+        self.parameter_overrides.update(yaml.safe_load(path.read_text(encoding="utf-8"))["race_map"]["ros__parameters"])
+        with patch.object(self.module, "installed_config", side_effect=lambda name: str(path.parent / name)):
+            args = self.module.startup_args([], "race_map.yaml")
+            self.assertEqual(args[2], str(path))
+            node = self.module.MapAssist(node_name="race_map")
+            self.addCleanup(node.close_fusion_worker)
+            self.assertEqual(node.name, "race_map")
+            self.assertIn(node.p["traffic_light_topic"], node.subscriptions)
+            self.assertNotIn(node.p["signal_observation_topic"], node.subscriptions)
+            with self.assertRaisesRegex(ValueError, "min_lap_distance_m"):
+                self.module.MapAssist()
 
     def test_bare_startup_loads_installed_vehicle_profile(self):
         config = str(self.package / "config" / "map_assist.yaml")
@@ -548,9 +564,28 @@ class MapAssistTests(unittest.TestCase):
         self.node._on_controller_cmd(self.command())
         self.assert_stopped()
 
+    def send_signal(self, state, distance=None):
+        self.signal_sequence += 1
+        payload = dict(state=state, sequence=self.signal_sequence, age_sec=0.0,
+                       distance_m=distance, uncertainty_m=0.0)
+        callback = self.node.subscriptions[self.node.p["signal_observation_topic"]]
+        callback(DataMessage(json.dumps(payload)))
+
+    def signal_frame(self, state, *, distance=None):
+        self.advance(0.1)
+        self.odom()
+        self.send_signal(state, distance)
+        self.triplet()
+        self.node._tick()
+
+    def confirm_signal(self, state, **kwargs):
+        for _ in range(7):
+            self.signal_frame(state, **kwargs)
+
     def confirm_light(self, state, *, refresh_points=True, oa_command=None, stop_flag=None):
         """Feed real 10 Hz observations for a full window, without control ticks."""
-        if stop_flag is not None:
+        atomic = self.node.p["traffic_policy"] == "stop_wait"
+        if stop_flag is not None and not atomic:
             self.node._on_traffic_stop_flag(DataMessage(stop_flag))
         start = self.now
         for index in range(7):
@@ -561,7 +596,10 @@ class MapAssistTests(unittest.TestCase):
                 self.triplet()
             if oa_command is not None:
                 self.node._on_controller_cmd(oa_command)
-            self.node._on_light_state(DataMessage(state))
+            if atomic:
+                self.send_signal(state)
+            else:
+                self.node._on_light_state(DataMessage(state))
         self.assertEqual(self.node.traffic_light, state)
 
     @staticmethod

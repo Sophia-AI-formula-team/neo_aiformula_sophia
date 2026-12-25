@@ -93,6 +93,21 @@ class RouteFusionTests(unittest.TestCase):
         measured_side = math.dist(result.node_positions["1"], result.node_positions["2"])
         self.assertAlmostEqual(measured_side, 7.0, delta=0.3)
 
+    def test_corner_refinement_keeps_branch_and_untrusted_anchors(self):
+        from semantic_planner_core.route_fusion import _measured_corners
+        official = route(self.outline)
+        reference = RouteReference(record(self.outline), smooth_window_m=0.0)
+        anchors = {"0": 0.5, "1": 29.0, "2": 36.0, "3": 55.0, "4": 73.0, "5": 85.0}
+        original = anchors.copy()
+        branches = single_synthetic_branch(official)
+        refined = _measured_corners(reference, official, anchors, 1, 4.0, 2.0, branches)
+        self.assertEqual(refined["0"], anchors["0"])
+        self.assertAlmostEqual(refined["1"], 30.0, delta=0.2)
+        self.assertEqual(anchors, original)
+        reference.trusted[1] = False
+        self.assertEqual(_measured_corners(reference, official, anchors, 1, 4.0, 2.0, branches),
+                         original)
+
     def test_unknown_start_rotation_and_reverse_direction(self):
         angle, c, s = 0.61, math.cos(0.61), math.sin(0.61)
         measured = [(c * x - s * y + 9, s * x + c * y - 5) for x, y in self.outline]

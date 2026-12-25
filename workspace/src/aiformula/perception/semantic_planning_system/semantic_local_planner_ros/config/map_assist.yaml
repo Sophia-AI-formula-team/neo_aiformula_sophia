@@ -54,6 +54,7 @@ map_assist:
     # Traffic operation REQUIRES the LYA cmd_vel output to be remapped to the
     # gate input. Do not run with a second direct cmd_vel publisher.
     enable_traffic_control: true
+    traffic_policy: first_lap_wait_then_detour
     traffic_light_topic: /map_assist/traffic_light_input
     traffic_stop_flag_topic: /flag_stop
     # Both red and green require a strict majority of real detector frames.

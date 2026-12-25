@@ -642,6 +642,59 @@ def _match_outer_nodes(reference: RouteReference, official: OfficialRoute,
                              branch_angle_min_deg, branch_angle_max_deg)
 
 
+def _measured_corners(reference, official, anchors, direction, search_m, window_m, branches):
+    """仅当整圈折点能逐一对应时，才用实测拐角修正沿直线漂移的投影。"""
+    ids = official.node_ids[:-1]
+    points = official.points[:-1]
+    length = reference.length_m
+    step = reference.spacing_m
+    if window_m < 2 * step or not all(reference.trusted):
+        return anchors
+
+    def turn(a, b, c):
+        return _wrap(math.atan2(c[1] - b[1], c[0] - b[0])
+                     - math.atan2(b[1] - a[1], b[0] - a[0]))
+
+    # 直道上的路口和缓弯不是折点。只在相邻短、长窗口都观察到急转时定位。
+    turns = {}
+    for index, distance in enumerate(reference.cumulative_m[:-1]):
+        point = reference.points[index]
+        angle = turn(reference.point_at(distance - window_m), point,
+                     reference.point_at(distance + window_m))
+        if abs(angle) < math.radians(55):
+            continue
+        local = turn(reference.point_at(distance - 2 * step), point,
+                     reference.point_at(distance + 2 * step))
+        if abs(local - angle) <= math.radians(15):
+            turns[distance] = angle
+
+    matched = {}
+    for i, ident in enumerate(ids):
+        angle = direction * turn(points[i-1], points[i], points[(i+1) % len(ids)])
+        center = anchors[ident]
+        candidates = [s for s, observed in turns.items()
+                      if _phase_distance(s, center, length) <= search_m
+                      and abs(observed - angle) <= math.radians(15)]
+        if not candidates:
+            return anchors
+        if any(_phase_distance(s, candidates[0], length) > 2 * step for s in candidates):
+            return anchors
+        matched[ident] = min(candidates, key=lambda s: abs(turns[s] - angle))
+    if len(set(matched.values())) != len(ids):
+        return anchors
+    # 分支节点的投影已通过切线夹角检查，禁止把该证据移到另一位置。
+    refined = dict(anchors)
+    for ident, distance in matched.items():
+        if ident not in branches:
+            refined[ident] = distance
+    # 不能越过相邻节点，也不能把两个节点合到同一段采样点上。
+    ordered = sorted(ids, key=anchors.get)
+    gaps = [(refined[key] - refined[ordered[i-1]]) % length for i, key in enumerate(ordered)]
+    if min(gaps) < 2 * step or not math.isclose(sum(gaps), length):
+        return anchors
+    return refined
+
+
 def _shape_displacements(reference: RouteReference, official: OfficialRoute, alignment: dict,
                          anchors: Dict[str, float], weight: float, maximum: float,
                          direction: int = 1) -> Dict[str, Point]:
@@ -797,6 +850,8 @@ def build_fused_route(
         return fallback("node_alignment_failed: " + str(exc))
     if alignment is None or not alignment.get("available"):
         return fallback(reason, alignment)
+    anchors = _measured_corners(prepared, official, anchors, int(alignment["direction"]),
+                                node_search_m, feature_window_m, branch_connections)
     try:
         displacements = _shape_displacements(
             prepared, official, alignment, anchors, shape_weight,

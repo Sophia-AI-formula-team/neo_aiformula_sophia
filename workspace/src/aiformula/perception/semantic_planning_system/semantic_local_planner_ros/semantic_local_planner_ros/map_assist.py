@@ -21,6 +21,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
+from semantic_planner_core.signal_approach import parse_signal_observation
 from semantic_planner_core.rough_route import HeadingGuard, RouteSample
 from semantic_planner_core.rough_topology import OfficialRoute
 from semantic_planner_core.route_fusion import build_fused_route, build_odom_reference
@@ -40,19 +41,19 @@ def installed_config(filename: str) -> str:
     return os.path.join(get_package_share_directory("semantic_local_planner_ros"), "config", filename)
 
 
-def startup_args(args=None) -> List[str]:
+def startup_args(args=None, profile="map_assist.yaml") -> List[str]:
     """Bare ros2 run uses the vehicle profile; bag replay selects its own file."""
     argv = list(sys.argv[1:] if args is None else args)
     if "--params-file" not in argv:
-        argv = ["--ros-args", "--params-file", installed_config("map_assist.yaml"), "--"] + argv
+        argv = ["--ros-args", "--params-file", installed_config(profile), "--"] + argv
     return argv
 
 
 class MapAssist(Node):
     """Learn in RAM, then gently constrain persistent visual heading outliers."""
 
-    def __init__(self) -> None:
-        super().__init__("map_assist")
+    def __init__(self, *, node_name="map_assist") -> None:
+        super().__init__(node_name)
         defaults = {
             "odom_topic": "/aiformula_sensing/gyro_odometry_publisher/odom",
             "avoidance_flag_topic": "/lane_stop_flag",
@@ -95,6 +96,10 @@ class MapAssist(Node):
             "resume_delay_sec": 0.2,
             "enable_correction": True,
             "enable_traffic_control": False,
+            "traffic_policy": "stop_wait",
+            "enable_signal_approach": False,
+            "signal_observation_topic": "/map_assist/signal_observation",
+            "signal_observation_timeout_sec": 0.5,
             "traffic_light_topic": "/map_assist/traffic_light_input",
             "traffic_stop_flag_topic": "/flag_stop",
             "traffic_stop_flag_timeout_sec": 0.0,
@@ -138,6 +143,7 @@ class MapAssist(Node):
         self.p = {name: self.get_parameter(name).value for name in defaults}
         if not self.p["topomap_path"]:
             self.p["topomap_path"] = installed_config("aiformula_topomap.osm")
+        self._race_profile = node_name == "race_map"
         self._validate_parameters()
         ids = [item.strip() for item in self.p["route_node_ids"].split(",") if item.strip()]
         self.official = OfficialRoute.from_osm(self.p["topomap_path"], ids or None)
@@ -166,6 +172,7 @@ class MapAssist(Node):
         self.odom_covariance_available = False
         self.last_status_time = -math.inf
         self.odom_seq = 0
+        self.signal_observation_sequence = -1
         self.light_filter = TrafficLightFilter(
             window_sec=self.p["traffic_vote_window_sec"],
             min_samples=self.p["traffic_vote_min_samples"],
@@ -258,8 +265,13 @@ class MapAssist(Node):
             self.cmd_pub = self.create_publisher(Twist, self.p["output_cmd_vel_topic"], 10)
             self.create_subscription(Twist, self.p["input_cmd_vel_topic"], self._on_controller_cmd, 10)
         if self.p["enable_traffic_control"]:
-            self.create_subscription(String, self.p["traffic_light_topic"], self._on_light_state, 10)
-            self.create_subscription(Bool, self.p["traffic_stop_flag_topic"], self._on_traffic_stop_flag, 10)
+            # 每种模式只接收一种信号源，避免同一相机帧被投票两次。
+            if self.p["traffic_policy"] == "stop_wait":
+                self.create_subscription(String, self.p["signal_observation_topic"],
+                                         self._on_signal_observation, 10)
+            else:
+                self.create_subscription(String, self.p["traffic_light_topic"], self._on_light_state, 10)
+                self.create_subscription(Bool, self.p["traffic_stop_flag_topic"], self._on_traffic_stop_flag, 10)
         self.create_timer(1.0 / self.p["publish_rate_hz"], self._tick)
         # Keep diagnostics and an active red stop alive on a paused ROS clock.
         # The main planning loop still uses ROS time.
@@ -276,6 +288,11 @@ class MapAssist(Node):
         )
 
     def _validate_parameters(self) -> None:
+        policy = self.p["traffic_policy"]
+        if policy not in ("stop_wait", "first_lap_wait_then_detour"):
+            raise ValueError("Unknown traffic_policy")
+        if self.p["enable_signal_approach"]:
+            raise ValueError(f"{policy} does not support distance-based approach")
         lower, upper = self.p["branch_angle_min_deg"], self.p["branch_angle_max_deg"]
         if (isinstance(lower, bool) or isinstance(upper, bool)
                 or not math.isfinite(lower) or not math.isfinite(upper)
@@ -294,8 +311,11 @@ class MapAssist(Node):
             "detour_max_cross_track_m", "detour_lookahead_m", "detour_point_spacing_m",
             "detour_min_turn_radius_m", "detour_trigger_preview_m", "detour_max_trim_m", "detour_curve_spacing_m",
             "detour_plan_update_distance_m",
-            "traffic_red_rearm_sec",
+            "traffic_red_rearm_sec", "signal_observation_timeout_sec",
         ):
+            # race_map 配置以零表示只依靠离开起点、回穿起点线和航向等闭环条件。
+            if self._race_profile and name == "min_lap_distance_m" and self.p[name] == 0.0:
+                continue
             if not math.isfinite(float(self.p[name])) or self.p[name] <= 0:
                 raise ValueError(f"{name} must be finite and positive")
         for name in ("smooth_window_m", "max_detour_gap_m", "max_closure_gap_m", "progress_tolerance_m", "resume_delay_sec", "detour_trigger_margin_m",
@@ -495,10 +515,24 @@ class MapAssist(Node):
         return (self.avoidance_active is True
                 and (not self.p["oa_ready_topic"] or now - self.oa_ready_time <= self.p["point_timeout_sec"]))
 
+    def _on_signal_observation(self, msg: String) -> None:
+        try:
+            observation = parse_signal_observation(msg.data)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if observation.sequence <= self.signal_observation_sequence:
+            return
+        self.signal_observation_sequence = observation.sequence
+        if observation.age_sec > self.p["signal_observation_timeout_sec"]:
+            return
+        self._receive_light(observation.state)
+
     def _on_light_state(self, msg: String) -> None:
+        self._receive_light(str(msg.data).strip().lower())
+
+    def _receive_light(self, state: str) -> None:
         if self.manual_held:
             return
-        state = str(msg.data).strip().lower()
         if state not in ("red", "unknown", *NON_RED_STATES):
             state = "unknown"
         self.traffic_light_raw = state
@@ -517,7 +551,8 @@ class MapAssist(Node):
             self.last_red_observed_at = now
         # A single red observation may start a preview after the first lap,
         # but can never by itself commit a turn or release a stop.
-        if (self.reference is not None and self.traffic_light_raw == "red"
+        if (self.p["traffic_policy"] == "first_lap_wait_then_detour"
+                and self.reference is not None and self.traffic_light_raw == "red"
                 and self.traffic_mode == "normal" and not self.traffic_event_consumed):
             self.traffic_mode = "prepare"
             self.traffic_reason = "red_preview_unconfirmed"
@@ -597,6 +632,13 @@ class MapAssist(Node):
             self.traffic_light = self.light_filter.evaluate(now)
         green = self._confirmed_green()
         red = self.traffic_light == "red" and self._red_recently_confirmed(now)
+        if self.p["traffic_policy"] == "stop_wait":
+            # 只有新帧可改变停车锁存。计时器、距离与已学习的地图都不能放行。
+            if received_frame and red:
+                self._auto_red_hold("red_wait_green")
+            elif received_frame and green and self.traffic_mode == "wait":
+                self._resume_vision("green_resume")
+            return
         if self.traffic_mode == "detour":
             if green:
                 self.detour_green_seen = True
@@ -927,7 +969,8 @@ class MapAssist(Node):
                 and now - self.red_last_confirmed_at <= self.p["traffic_vote_window_sec"])
 
     def _update_traffic(self, now: float) -> None:
-        if (not self.p["enable_traffic_control"] or self.reference is None
+        if (self.p["traffic_policy"] == "stop_wait"
+                or not self.p["enable_traffic_control"] or self.reference is None
                 or self.traffic_mode not in ("prepare", "wait")):
             return
         # Only the temporary loss-of-color hold may progress to a verified red
@@ -1551,10 +1594,12 @@ class MapAssist(Node):
             "traffic_light": self.light_filter.evaluate(now),
             "traffic_vote": self.light_filter.snapshot(now),
             "auto_red_signal_valid": self._red_recently_confirmed(now),
+            "traffic_policy": self.p["traffic_policy"],
             "traffic_mode": self.traffic_mode,
             "traffic_reason": self.traffic_reason,
             "red_stop_required": self._red_stop_required(),
-            "traffic_planner_version": "ubs_auto_turn_v1",
+            "traffic_planner_version": ("stop_wait" if self.p["traffic_policy"] == "stop_wait"
+                                        else "ubs_auto_turn_v1"),
             "traffic_stop_flag": self.stop_flag,
             "traffic_stop_flag_role": "first_lap_stop" if self.reference is None else "red_fallback_only",
             "auto_stop_latched": self.auto_stop_latched,
