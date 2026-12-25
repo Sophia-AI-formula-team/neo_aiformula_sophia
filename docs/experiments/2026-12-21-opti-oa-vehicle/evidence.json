@@ -1,0 +1,62 @@
+{
+  "baseline": {
+    "pr": 58,
+    "sha": "c61e0d1cefbf6298c5aee34a07c1713680612808"
+  },
+  "field_profile": {
+    "analysis_width_px": 640,
+    "roi_top_ratio": 0.5,
+    "image_queue_depth": 1,
+    "planner_queue_depth": 1,
+    "lya_original_reference_m_s": 2,
+    "lya_plan_age_limit_ms": 500
+  },
+  "cutover_640": {
+    "after_warmup_sample_s": 48.95,
+    "plans": 106,
+    "under_500_ms": 9,
+    "latency_p50_ms": 550.9,
+    "latency_p95_ms": 783.6,
+    "max_ms": 1833.4,
+    "semantic_age_p50_ms": 531.7,
+    "semantic_to_plan_p50_ms": 19.2,
+    "status": "start_footprint_blocked"
+  },
+  "candidate_320": {
+    "plans_after_warmup": 254,
+    "under_500_ms": 254,
+    "latency_p50_ms": 236.9,
+    "latency_p95_ms": 304.5,
+    "max_ms": 337.4,
+    "first_plan_ms": 891,
+    "live_frames_compared": 5,
+    "frames_with_far_cone_candidate_lost": 4,
+    "active_configuration": false
+  },
+  "lya_run": {
+    "calculated_outputs": 58,
+    "mirrored_outputs": 266,
+    "zero_outputs": 208,
+    "actual_command_angular_limit_rad_s": 0.4,
+    "angular_samples_at_limit": 8,
+    "worst_preclip_angular_rad_s": 5.153,
+    "odometry_abs_peak_linear_m_s": 2.254,
+    "tf_errors": 0
+  },
+  "lya_gap": {
+    "duration_s": 22.749,
+    "valid_paths": 68,
+    "full_bands": 51,
+    "limited_bands": 17,
+    "under_500_ms": 1,
+    "lya_zero_samples": 67,
+    "plan_age_before_p50_ms": 490.9,
+    "plan_age_during_p50_ms": 539.7,
+    "plan_age_during_p95_ms": 578.7
+  },
+  "notes": [
+    "All latency ages use camera header stamp and a Jetson-side timestamp.",
+    "The gap lacks frame-by-frame stage timestamps. Later benchmarks are separate observations.",
+    "This evidence does not establish uninterrupted autonomous operation."
+  ]
+}

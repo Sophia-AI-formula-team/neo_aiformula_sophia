@@ -1,4 +1,6 @@
 """ROS 2 camera subscriber and independent semantic publisher."""
+from copy import copy
+
 import cv2
 import rclpy
 from rclpy.node import Node
@@ -20,6 +22,7 @@ class SemanticNode(Node):
         self.roi = float(self.declare_parameter("roi_top_ratio", .5).value)
         self.body = self.declare_parameter("body_frame", "base_link").value
         self.static_info = self.declare_parameter("camera_info_is_static", False).value
+        self.max_input_age = self.declare_parameter("max_input_age_s", 0.0).value
         image = self.declare_parameter("image_topic", "/CAM_FRONT/image_rect_compressed").value
         info = self.declare_parameter("info_topic", "/CAM_FRONT/camera_info").value
         image_kind = self.declare_parameter("image_kind", "compressed").value
@@ -38,15 +41,21 @@ class SemanticNode(Node):
         self.info = None
         self.output = self.create_publisher(String, "/front_demo/semantic/observation", 5)
         self.status = self.create_publisher(String, "/front_demo/semantic/status", 5)
+        image_qos = copy(qos_profile_sensor_data)
+        image_qos.depth = self.declare_parameter("input_queue_depth", image_qos.depth).value
         self.create_subscription(CameraInfo, info, self.on_info, qos_profile_sensor_data)
         self.create_subscription(CompressedImage if image_kind == "compressed" else Image, image,
-                                 self.on_image, qos_profile_sensor_data)
+                                 self.on_image, image_qos)
 
     def on_info(self, msg):
         self.info = msg
 
     def on_image(self, msg):
         stamp = ns(msg.header.stamp)
+        if self.max_input_age > 0:
+            age_ns = self.get_clock().now().nanoseconds - stamp
+            if not 0 <= age_ns <= self.max_input_age * 1e9:
+                return
         try:
             if not self.info or self.info.header.frame_id != msg.header.frame_id:
                 raise ValueError("waiting_for_camera_info")

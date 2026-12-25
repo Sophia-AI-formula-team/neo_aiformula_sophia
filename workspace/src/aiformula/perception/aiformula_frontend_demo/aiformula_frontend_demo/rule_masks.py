@@ -13,7 +13,8 @@ def _close_cone_boxes(hsv, pavement, camera, pavement_value):
     _, labels, stats, _ = cv2.connectedComponentsWithStats(joined)
     nearby = cv2.dilate(pavement.astype(np.uint8), np.ones((7, 9), np.uint8)) != 0
     boxes = []
-    for index, (u, v, w, h, area) in enumerate(stats[1:], 1):
+    for index, component in enumerate(stats[1:], 1):
+        u, v, w, h, area = map(int, component)
         if w < .05*width or h < .16*height or not .92 <= h/w <= 2.8 or area < .28*w*h:
             continue
         rows, cols = slice(v, v+h), slice(u, u+w)
