@@ -8,6 +8,7 @@ find_package(rclcpp REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(PCL REQUIRED)
 find_package(pcl_conversions REQUIRED)
+find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
@@ -18,11 +19,13 @@ add_executable(lane_line_publisher
   src/lane_line_publisher.cpp
 )
 
+target_link_libraries(lane_line_publisher Eigen3::Eigen)
 ament_target_dependencies(lane_line_publisher
   rclcpp
   cv_bridge
   PCL
   pcl_conversions
+  nav_msgs
   sensor_msgs
   std_msgs
   Eigen3

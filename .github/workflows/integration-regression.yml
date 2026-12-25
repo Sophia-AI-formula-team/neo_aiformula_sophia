@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   linux-offline-contracts:
-    # setup-python provides the Foxy-era Python 3.8 build for Ubuntu 22.04.
+    # Keep the Foxy-era Python 3.8 test interpreter available.
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     env:

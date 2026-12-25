@@ -1,5 +1,7 @@
 # Sophia AI Formula ROS 2 Snapshot
 
+[Vehicle AX3000 wireless setup and SSH checks](docs/vehicle/AX3000.md)
+
 ## Selected experiment source (2026-11-04)
 
 The user selected the 1027/1102 experiment snapshot for main, preserving its known limitations and a pre-import rollback reference. Read the [snapshot/rollback receipt](docs/agent-context/receipts/2026-11-04-experimental-import-036.md). Existing A3 launchers and motor 0.4.1 with both version backups remain unchanged. This source selection is not an all-tests-passed or vehicle-acceptance release.
