@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -eo pipefail
+lane=${1:-outer}
+threshold=${2:-50}
+if [[ $# -gt 2 || ! "$lane" =~ ^(inner|outer)$ || ! "$threshold" =~ ^[1-9][0-9]*$ ]]; then
+    echo 'Usage: mapassist_b [inner|outer] [positive-unique-red-pixel-count]' >&2
+    exit 2
+fi
+release=$(dirname -- "$(readlink -f -- "$0")")
+# Use the exact same lock as mapassist so only one third terminal can own the vehicle topics.
+exec 9>"${XDG_RUNTIME_DIR:-$HOME}/aiformula-1120-${ROS_DOMAIN_ID:-0}-mapassist.lock"
+flock -n 9 || { echo 'mapassist or mapassist_b already running in this ROS domain.' >&2; exit 1; }
+source /opt/ros/foxy/setup.bash
+setup=$(<"$release/vehicle-setup")
+source "$setup"
+if [[ "$(ros2 pkg prefix launchers)" != "$(<"$release/launchers-prefix")" ]] \
+    || ! sha256sum --check --status "$release/launchers.sha256"; then
+    echo 'The selected vehicle launchers changed. Verify the installation before starting MapAssist B.' >&2
+    exit 1
+fi
+source "$release/install/local_setup.bash"
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+exec /usr/bin/python3 -m oa_1b.launch_cli launch oa_1b mapassist_b.launch.py lane:="$lane" red_pixel_stop_threshold:="$threshold" \
+    vehicle_output:=true
